@@ -39,6 +39,10 @@ CONSOLE_OBJECTS = $(patsubst $(SRC_DIR_EMU)/%.cpp, $(BUILD_DIR)/console_%.o, $(n
 SDL_DLL_SRC = $(DLL_DIR)/SDL2.dll
 SDL_DLL_DST = $(DIST_DIR)/SDL2.dll
 
+WINDRES  = windres
+ICO_FILE = $(SRC_DIR)/assets/ico/logo.ico
+RC_OBJ   = $(BUILD_DIR)/app.res.o
+
 .PHONY: all clean run console
 
 all: $(DIST_DIR) $(TARGET) deploy_dlls
@@ -58,9 +62,9 @@ $(BUILD_DIR):
 $(DIST_DIR):
 	@if not exist "$(DIST_DIR)" mkdir "$(DIST_DIR)"
 
-$(TARGET): $(C_OBJECTS) $(GUI_OBJECTS) | $(DIST_DIR)
+$(TARGET): $(C_OBJECTS) $(GUI_OBJECTS) $(RC_OBJ) | $(DIST_DIR)
 	@echo [LINK] Linking $(TARGET_NAME)...
-	$(CXX) $(C_OBJECTS) $(GUI_OBJECTS) -o $@ $(LDFLAGS)
+	$(CXX) $(C_OBJECTS) $(GUI_OBJECTS) $(RC_OBJ) -o $@ $(LDFLAGS)
 
 # Pattern rules for C sources (preserve subdirectory structure)
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.c | $(BUILD_DIR)
@@ -76,6 +80,10 @@ $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)
 $(BUILD_DIR)/console_main.o: $(SRC_DIR_EMU)/console_main.cpp | $(BUILD_DIR)
 	@mkdir "$(subst /,\,$(dir $@))" >nul 2>&1 || (exit /b 0)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(RC_OBJ): $(ICO_FILE) | $(BUILD_DIR)
+	@echo [WINDRES] Compiling icon resource...
+	@echo IDI_ICON1 ICON "$(ICO_FILE)" | $(WINDRES) -O coff -o $@
 
 deploy_dlls: $(DIST_DIR)
 	@echo [DEPLOY] Copying DLLs...
