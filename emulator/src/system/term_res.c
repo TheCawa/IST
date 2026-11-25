@@ -21,6 +21,18 @@
 
 #define VC_MODE_ADDR 0x0002001A
 
+void term_res_clamp_cursor(Cpu* cpu) {
+    if (!cpu) return;
+
+    uint32_t max_x = cpu->term_res_x ? cpu->term_res_x - 1 : 0;
+    uint32_t max_y = cpu->term_res_y ? cpu->term_res_y - 1 : 0;
+
+    if (cpu->term_pos_x > max_x) cpu->term_pos_x = max_x;
+    if (cpu->term_pos_y > max_y) cpu->term_pos_y = max_y;
+    if (cpu->term_cursor_x > max_x) cpu->term_cursor_x = (uint8_t)max_x;
+    if (cpu->term_cursor_y > max_y) cpu->term_cursor_y = (uint8_t)max_y;
+}
+
 void term_res_update(Cpu* cpu) {
     if (!cpu || !cpu->mem) return;
 
@@ -64,4 +76,6 @@ void term_res_update(Cpu* cpu) {
             cpu->term_res_y = 25;
             break;
     }
+
+    term_res_clamp_cursor(cpu);
 }

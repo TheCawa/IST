@@ -59,6 +59,10 @@ static const CpuBackend* g_current_backend = nullptr;
 // Display scale factor for the screen panel (like browser zoom).
 static float g_display_scale = 1.0f;
 
+// Output options (GRAPHICS menu).
+static bool g_display_4_3 = false;   // letterbox/pillarbox the screen to 4:3
+static bool g_bilinear   = false;    // linear texture filtering (smoothing)
+
 // "Open ROM..." state
 static char g_rom_path[MAX_PATH] = "";
 static char g_load_addr_buf[32] = "0x00050000";
@@ -308,6 +312,8 @@ void emulator_config_defaults(EmulatorConfig* cfg) {
     cfg->display_width = 640;
     cfg->display_height = 400;
     cfg->display_scale = 1.0f;
+    cfg->aspect_43 = 0;
+    cfg->bilinear = 0;
     cfg->color_depth = 8;
     cfg->theme = EMU_THEME_LIGHT;
     cfg->speed_mode = CPU_SPEED_ADAPTIVE;
@@ -362,6 +368,10 @@ bool emulator_config_load(EmulatorConfig* cfg) {
             cfg->display_height = atoi(val);
         } else if (strcmp(key, "display_scale") == 0) {
             cfg->display_scale = (float)atof(val);
+        } else if (strcmp(key, "aspect_43") == 0) {
+            cfg->aspect_43 = atoi(val);
+        } else if (strcmp(key, "bilinear") == 0) {
+            cfg->bilinear = atoi(val);
         } else if (strcmp(key, "color_depth") == 0) {
             cfg->color_depth = atoi(val);
         } else if (strcmp(key, "theme") == 0) {
@@ -405,6 +415,8 @@ bool emulator_config_save(const EmulatorConfig* cfg) {
     fprintf(f, "display_width=%d\n", cfg->display_width);
     fprintf(f, "display_height=%d\n", cfg->display_height);
     fprintf(f, "display_scale=%.3f\n", cfg->display_scale);
+    fprintf(f, "aspect_43=%d\n", cfg->aspect_43 ? 1 : 0);
+    fprintf(f, "bilinear=%d\n", cfg->bilinear ? 1 : 0);
     fprintf(f, "color_depth=%d\n", cfg->color_depth);
     fprintf(f, "theme=%d\n", cfg->theme);
     fprintf(f, "speed_mode=%d\n", cfg->speed_mode);
@@ -429,6 +441,9 @@ void emulator_apply_config(const EmulatorConfig* cfg) {
     if (scale < 0.5f) scale = 0.5f;
     if (scale > 3.0f) scale = 3.0f;
     if (scale > 0.0f) g_display_scale = scale;
+
+    g_display_4_3 = (cfg->aspect_43 != 0);
+    g_bilinear = (cfg->bilinear != 0);
 
     g_color_depth = (cfg->color_depth == 4) ? 4 : 8;
     g_theme = (cfg->theme == EMU_THEME_DARK) ? EMU_THEME_DARK : EMU_THEME_LIGHT;
@@ -469,6 +484,8 @@ void emulator_capture_config(EmulatorConfig* cfg, const Cpu* cpu) {
     cfg->display_width = g_display_width;
     cfg->display_height = g_display_height;
     cfg->display_scale = g_display_scale;
+    cfg->aspect_43 = g_display_4_3 ? 1 : 0;
+    cfg->bilinear = g_bilinear ? 1 : 0;
     cfg->color_depth = g_color_depth;
     cfg->theme = g_theme;
     cfg->speed_mode = (int)g_cpu_speed_mode;
@@ -1152,6 +1169,23 @@ static void render_bios_tab(Cpu* cpu, std::vector<uint8_t>& memory,
     }
 }
 
+// Fit the emulated screen into a box. With the 4:3 option enabled the image is
+// letterboxed/pillarboxed to a 4:3 rectangle (like 86Box's "Force 4:3 aspect
+// ratio"), so non-square modes such as 320x200 or 640x400 look correct.
+static ImVec2 emu_screen_size(float box_w, float box_h) {
+    if (box_w <= 0.0f || box_h <= 0.0f) return ImVec2(0.0f, 0.0f);
+    if (!g_display_4_3) return ImVec2(box_w, box_h);
+
+    const float target = 4.0f / 3.0f;
+    float w = box_w;
+    float h = box_w / target;
+    if (h > box_h) {
+        h = box_h;
+        w = box_h * target;
+    }
+    return ImVec2(w, h);
+}
+
 void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& memory, std::vector<uint8_t>& vram) {
     (void)vram;  // available for future VRAM viewers
     if (cpu && cpu->backend && !g_current_backend) {
@@ -1171,7 +1205,7 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
     if (screen_tex) {
         SDL_SetTextureScaleMode(
             screen_tex,
-            g_scale_mode ? SDL_ScaleModeLinear : SDL_ScaleModeNearest
+            g_bilinear ? SDL_ScaleModeLinear : SDL_ScaleModeNearest
         );
     }
     #endif
@@ -1250,18 +1284,6 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 }
                 ImGui::EndCombo();
             }
-            if (ImGui::BeginCombo("Video card", g_vc ? g_vc->name : "select")) {
-                for (int i = 0; g_video_cards[i]; i++) {
-                    const VideoCard* vc = g_video_cards[i];
-                    bool selected = (vc == g_vc);
-                    if (ImGui::Selectable(vc->name, selected)) {
-                        emulator_switch_vc(cpu, vc, renderer);
-                    }
-                    if (selected) ImGui::SetItemDefaultFocus();
-                }
-                ImGui::EndCombo();
-            }
-
             char drive_label[64];
             const char* drive_name = cpu->disk_drives[g_disk_drive_idx].image_path[0]
                 ? strrchr(cpu->disk_drives[g_disk_drive_idx].image_path, '\\')
@@ -1324,6 +1346,65 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
             ImGui::Separator();
 
+            const char* theme_names[] = { "Light", "Dark (VS Code)" };
+            int theme_idx = (g_theme == EMU_THEME_DARK) ? 1 : 0;
+            if (ImGui::BeginCombo("Theme", theme_names[theme_idx])) {
+                for (int i = 0; i < 2; i++) {
+                    bool selected = (i == theme_idx);
+                    if (ImGui::Selectable(theme_names[i], selected)) {
+                        g_theme = (i == 1) ? EMU_THEME_DARK : EMU_THEME_LIGHT;
+                        emu_apply_theme(g_theme);
+                    }
+                    if (selected) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+
+            ImGui::Separator();
+
+            const char* speed_names[] = {"Adaptive", "Fixed", "Unlimited"};
+            if (ImGui::BeginCombo("CPU speed", speed_names[g_cpu_speed_mode])) {
+                for (int i = 0; i < 3; i++) {
+                    bool selected = (i == (int)g_cpu_speed_mode);
+                    if (ImGui::Selectable(speed_names[i], selected)) {
+                        g_cpu_speed_mode = (CpuSpeedMode)i;
+                    }
+                    if (selected) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+
+            if (g_cpu_speed_mode == CPU_SPEED_FIXED) {
+                ImGui::SetNextItemWidth(120.0f);
+                ImGui::InputInt("Steps/frame", &g_cpu_fixed_steps, 1, 100);
+                if (g_cpu_fixed_steps < 1) g_cpu_fixed_steps = 1;
+            }
+
+            ImGui::SetNextItemWidth(120.0f);
+            ImGui::InputInt("Max steps/frame", &g_cpu_max_steps, 100, 1000);
+            if (g_cpu_max_steps < 1) g_cpu_max_steps = 1;
+
+            ImGui::SetNextItemWidth(120.0f);
+            ImGui::InputInt("Frame budget (ms)", &g_cpu_budget_ms, 1, 2);
+            if (g_cpu_budget_ms < 1) g_cpu_budget_ms = 1;
+            if (g_cpu_budget_ms > 15) g_cpu_budget_ms = 15;
+
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("GRAPHICS")) {
+            if (ImGui::BeginCombo("Video card", g_vc ? g_vc->name : "select")) {
+                for (int i = 0; g_video_cards[i]; i++) {
+                    const VideoCard* vc = g_video_cards[i];
+                    bool selected = (vc == g_vc);
+                    if (ImGui::Selectable(vc->name, selected)) {
+                        emulator_switch_vc(cpu, vc, renderer);
+                    }
+                    if (selected) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+
             // Display settings: host window size and color depth.
             // VC_MODE (0x2001A) remains under program control.
             struct { const char* name; int w; int h; } resolutions[] = {
@@ -1369,48 +1450,9 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
             ImGui::Separator();
 
-            const char* theme_names[] = { "Light", "Dark (VS Code)" };
-            int theme_idx = (g_theme == EMU_THEME_DARK) ? 1 : 0;
-            if (ImGui::BeginCombo("Theme", theme_names[theme_idx])) {
-                for (int i = 0; i < 2; i++) {
-                    bool selected = (i == theme_idx);
-                    if (ImGui::Selectable(theme_names[i], selected)) {
-                        g_theme = (i == 1) ? EMU_THEME_DARK : EMU_THEME_LIGHT;
-                        emu_apply_theme(g_theme);
-                    }
-                    if (selected) ImGui::SetItemDefaultFocus();
-                }
-                ImGui::EndCombo();
-            }
-
-            ImGui::Separator();
-
-            const char* speed_names[] = {"Adaptive", "Fixed", "Unlimited"};
-            if (ImGui::BeginCombo("CPU speed", speed_names[g_cpu_speed_mode])) {
-                for (int i = 0; i < 3; i++) {
-                    bool selected = (i == (int)g_cpu_speed_mode);
-                    if (ImGui::Selectable(speed_names[i], selected)) {
-                        g_cpu_speed_mode = (CpuSpeedMode)i;
-                    }
-                    if (selected) ImGui::SetItemDefaultFocus();
-                }
-                ImGui::EndCombo();
-            }
-
-            if (g_cpu_speed_mode == CPU_SPEED_FIXED) {
-                ImGui::SetNextItemWidth(120.0f);
-                ImGui::InputInt("Steps/frame", &g_cpu_fixed_steps, 1, 100);
-                if (g_cpu_fixed_steps < 1) g_cpu_fixed_steps = 1;
-            }
-
-            ImGui::SetNextItemWidth(120.0f);
-            ImGui::InputInt("Max steps/frame", &g_cpu_max_steps, 100, 1000);
-            if (g_cpu_max_steps < 1) g_cpu_max_steps = 1;
-
-            ImGui::SetNextItemWidth(120.0f);
-            ImGui::InputInt("Frame budget (ms)", &g_cpu_budget_ms, 1, 2);
-            if (g_cpu_budget_ms < 1) g_cpu_budget_ms = 1;
-            if (g_cpu_budget_ms > 15) g_cpu_budget_ms = 15;
+            ImGui::Checkbox("4:3 aspect ratio", &g_display_4_3);
+            ImGui::Checkbox("Bilinear filtering", &g_bilinear);
+            ImGui::Checkbox("Stretch to window (Ctrl+Alt+F)", &g_scale_mode);
 
             ImGui::EndMenu();
         }
@@ -1491,9 +1533,15 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
         if (screen_tex) {
             ImVec2 area = ImGui::GetContentRegionAvail();
+            ImVec2 image_size = emu_screen_size(area.x, area.y);
 
-            if (area.x > 0.0f && area.y > 0.0f) {
-                ImGui::Image((void*)(intptr_t)screen_tex, area);
+            if (image_size.x > 0.0f && image_size.y > 0.0f) {
+                // Center the image; with 4:3 enabled this leaves black bars
+                // instead of stretching the picture.
+                ImVec2 pos = ImGui::GetCursorPos();
+                ImGui::SetCursorPos(ImVec2(pos.x + (area.x - image_size.x) * 0.5f,
+                                           pos.y + (area.y - image_size.y) * 0.5f));
+                ImGui::Image((void*)(intptr_t)screen_tex, image_size);
 
                 if (!g_input_captured &&
                     ImGui::IsItemHovered() &&
@@ -1531,7 +1579,8 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
     ImGui::SliderFloat("Zoom", &g_display_scale, 0.5f, 3.0f, "%.1fx");
     ImGui::Separator();
     if (screen_tex) {
-        ImGui::Image((void*)(intptr_t)screen_tex, ImVec2((float)display_w, (float)display_h));
+        ImVec2 image_size = emu_screen_size((float)display_w, (float)display_h);
+        ImGui::Image((void*)(intptr_t)screen_tex, image_size);
         if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(0)) {
             emulator_capture_input();
         }

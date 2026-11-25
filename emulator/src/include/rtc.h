@@ -37,16 +37,19 @@ extern "C" {
 #define RTC_ADDR_YEAR       0x00020025  // years since 2000
 #define RTC_ADDR_WEEKDAY    0x00020026
 #define RTC_ADDR_CENTURY    0x00020027
-#define RTC_ADDR_UNIX_TIME  0x00020028  // 32-bit, little-endian in MMIO
+#define RTC_ADDR_UNIX_TIME  0x00020028  // 32-bit, big-endian in MMIO (MSB first)
 
-// Read a single RTC register (byte).
-uint8_t rtc_read_byte(uint32_t addr);
-
-// Read a 32-bit value from RTC region (used for UNIX time).
+// RTC registers are byte-addressable. Wider reads return the bytes in
+// big-endian order, matching the i48 data bus:
+//   dword at 0x00020028 = UNIX time
+//   word  at 0x00020020 = RTC_SEC:RTC_MIN, etc.
+uint8_t  rtc_read_byte(uint32_t addr);
+uint16_t rtc_read_word(uint32_t addr);
 uint32_t rtc_read_dword(uint32_t addr);
 
 // Write is ignored for now (RTC is read-only host clock).
 void rtc_write_byte(uint32_t addr, uint8_t val);
+void rtc_write_word(uint32_t addr, uint16_t val);
 void rtc_write_dword(uint32_t addr, uint32_t val);
 
 // Helper: return true if addr belongs to RTC MMIO region.

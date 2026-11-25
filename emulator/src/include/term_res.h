@@ -31,6 +31,13 @@ extern "C" {
 // the CPU backend can report the correct resolution before the first render.
 void term_res_update(Cpu* cpu);
 
+// Clamp TERM_POS_X/Y and the internal text cursor to the current grid.
+// Must be called whenever term_res_x/y changes: after switching from a wider
+// or taller mode (e.g. 80x25 -> 40x30 -> 80x25) a stale cursor would otherwise
+// point outside the visible cells and text would be placed in the wrong cell
+// or dropped entirely.
+void term_res_clamp_cursor(Cpu* cpu);
+
 #ifdef __cplusplus
 }
 #endif

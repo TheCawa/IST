@@ -31,29 +31,57 @@ static uint32_t rtc_get_unix_time(void) {
     return (uint32_t)time(NULL);
 }
 
-uint8_t rtc_read_byte(uint32_t addr) {
-    struct tm tm_info = rtc_get_local_time();
+// RTC is a byte-addressed, big-endian MMIO window (i48 is big-endian):
+//   0x20020 - seconds, ..., 0x20027 - century (one byte each)
+//   0x20028..0x2002B - UNIX time, most significant byte first
+// Reads of any width (byte/word/dword) are assembled from this byte map, so
+// software can read a single register or several of them at once.
+static uint8_t rtc_byte_from(uint32_t addr, const struct tm* tm_info, uint32_t unix_time) {
     switch (addr) {
-        case RTC_ADDR_SECONDS: return (uint8_t)tm_info.tm_sec;
-        case RTC_ADDR_MINUTES: return (uint8_t)tm_info.tm_min;
-        case RTC_ADDR_HOURS:   return (uint8_t)tm_info.tm_hour;
-        case RTC_ADDR_DAY:     return (uint8_t)tm_info.tm_mday;
-        case RTC_ADDR_MONTH:   return (uint8_t)(tm_info.tm_mon + 1);
-        case RTC_ADDR_YEAR:    return (uint8_t)(tm_info.tm_year % 100);
-        case RTC_ADDR_WEEKDAY: return (uint8_t)tm_info.tm_wday;
-        case RTC_ADDR_CENTURY: return (uint8_t)(1900 + tm_info.tm_year) / 100;
+        case RTC_ADDR_SECONDS: return (uint8_t)tm_info->tm_sec;
+        case RTC_ADDR_MINUTES: return (uint8_t)tm_info->tm_min;
+        case RTC_ADDR_HOURS:   return (uint8_t)tm_info->tm_hour;
+        case RTC_ADDR_DAY:     return (uint8_t)tm_info->tm_mday;
+        case RTC_ADDR_MONTH:   return (uint8_t)(tm_info->tm_mon + 1);
+        case RTC_ADDR_YEAR:    return (uint8_t)(tm_info->tm_year % 100);
+        case RTC_ADDR_WEEKDAY: return (uint8_t)tm_info->tm_wday;
+        case RTC_ADDR_CENTURY: return (uint8_t)((1900 + tm_info->tm_year) / 100);
+        case RTC_ADDR_UNIX_TIME + 0: return (uint8_t)(unix_time >> 24);
+        case RTC_ADDR_UNIX_TIME + 1: return (uint8_t)(unix_time >> 16);
+        case RTC_ADDR_UNIX_TIME + 2: return (uint8_t)(unix_time >> 8);
+        case RTC_ADDR_UNIX_TIME + 3: return (uint8_t)unix_time;
         default: return 0;
     }
 }
 
+uint8_t rtc_read_byte(uint32_t addr) {
+    struct tm tm_info = rtc_get_local_time();
+    return rtc_byte_from(addr, &tm_info, rtc_get_unix_time());
+}
+
+uint16_t rtc_read_word(uint32_t addr) {
+    struct tm tm_info = rtc_get_local_time();
+    uint32_t unix_time = rtc_get_unix_time();
+    return (uint16_t)(((uint16_t)rtc_byte_from(addr, &tm_info, unix_time) << 8) |
+                      rtc_byte_from(addr + 1, &tm_info, unix_time));
+}
+
 uint32_t rtc_read_dword(uint32_t addr) {
-    if (addr == RTC_ADDR_UNIX_TIME) {
-        return rtc_get_unix_time();
-    }
-    return 0;
+    struct tm tm_info = rtc_get_local_time();
+    uint32_t unix_time = rtc_get_unix_time();
+    return ((uint32_t)rtc_byte_from(addr, &tm_info, unix_time) << 24) |
+           ((uint32_t)rtc_byte_from(addr + 1, &tm_info, unix_time) << 16) |
+           ((uint32_t)rtc_byte_from(addr + 2, &tm_info, unix_time) << 8) |
+           (uint32_t)rtc_byte_from(addr + 3, &tm_info, unix_time);
 }
 
 void rtc_write_byte(uint32_t addr, uint8_t val) {
+    (void)addr;
+    (void)val;
+    // RTC is read-only for now.
+}
+
+void rtc_write_word(uint32_t addr, uint16_t val) {
     (void)addr;
     (void)val;
     // RTC is read-only for now.

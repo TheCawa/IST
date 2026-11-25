@@ -25,6 +25,7 @@
 
 #include "videocard.h"
 #include "font8x16.h"
+#include "term_res.h"
 #include <string.h>
 
 #define DEFAULT_COLS 80
@@ -76,6 +77,7 @@ static void default_text_update_term_res(Cpu* cpu) {
     if (!cpu) return;
     cpu->term_res_x = DEFAULT_COLS;
     cpu->term_res_y = DEFAULT_ROWS;
+    term_res_clamp_cursor(cpu);
 }
 
 static void default_text_reset(Cpu* cpu) {

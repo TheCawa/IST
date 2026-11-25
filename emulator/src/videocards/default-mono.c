@@ -25,6 +25,7 @@
 
 #include "videocard.h"
 #include "font8x16.h"
+#include "term_res.h"
 #include <string.h>
 
 #define DEFAULT_MONO_COLS 80
@@ -86,6 +87,7 @@ static void default_mono_update_term_res(Cpu* cpu) {
     if (!cpu) return;
     cpu->term_res_x = DEFAULT_MONO_COLS;
     cpu->term_res_y = DEFAULT_MONO_ROWS;
+    term_res_clamp_cursor(cpu);
 }
 
 static void default_mono_reset(Cpu* cpu) {
@@ -121,6 +123,7 @@ static void default_mono_update(Cpu* cpu) {
 
     cpu->term_res_x = DEFAULT_MONO_COLS;
     cpu->term_res_y = DEFAULT_MONO_ROWS;
+    term_res_clamp_cursor(cpu);
 
     for (int y = 0; y < DEFAULT_MONO_ROWS; y++) {
         for (int x = 0; x < DEFAULT_MONO_COLS; x++) {

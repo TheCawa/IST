@@ -402,6 +402,8 @@ static void default_update(Cpu* cpu) {
         cpu->term_res_x = (uint32_t)mode->cols;
         cpu->term_res_y = (uint32_t)mode->rows;
     }
+    // Keep the cursor inside the new grid after a mode switch (e.g. 0x10).
+    term_res_clamp_cursor(cpu);
     uint32_t base = default_norm_base(cpu);
     bool blink = (mode->type == MODE_TYPE_TEXT) && (((SDL_GetTicks() / 500) & 1) == 0);
     uint8_t cursor_style = default_cursor_style(cpu);

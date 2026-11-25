@@ -67,6 +67,8 @@ typedef struct EmulatorConfig {
     int   display_width;                        // Screen panel width in pixels
     int   display_height;                       // Screen panel height in pixels
     float display_scale;                        // Screen zoom
+    int   aspect_43;                            // Display output stretched/fitted to 4:3
+    int   bilinear;                             // Bilinear texture filtering (smoothing)
     int   color_depth;                          // 4 = 16 colors, 8 = 256 colors
     int   theme;                                // EmuTheme: 0 = light, 1 = dark
     int   speed_mode;                           // CpuSpeedMode

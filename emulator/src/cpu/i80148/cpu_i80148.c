@@ -266,11 +266,12 @@ uint64_t cpu_read_mem_i80148(Cpu* cpu, uint32_t addr, int mode) {
     if (mode == MODE_DWORD && input_is_mmio(addr)) {
         return input_read_dword(cpu, addr);
     }
-    // RTC MMIO reads (0x20020..0x2002F)
-    if (mode == MODE_BYTE && rtc_is_mmio(addr)) {
-        return rtc_read_byte(addr);
-    }
-    if (mode == MODE_DWORD && addr == RTC_ADDR_UNIX_TIME) {
+    // RTC MMIO reads (0x20020..0x2002F). Any access width is supported: the
+    // byte map is assembled big-endian, so LOD.B/W/DW all return real data
+    // instead of falling through to zeroed RAM.
+    if (rtc_is_mmio(addr)) {
+        if (mode == MODE_BYTE) return rtc_read_byte(addr);
+        if (mode == MODE_WORD) return rtc_read_word(addr);
         return rtc_read_dword(addr);
     }
     // PIT MMIO reads (0x20030..0x2003F)
@@ -422,12 +423,13 @@ void cpu_write_mem_i80148(Cpu* cpu, uint32_t addr, uint64_t val, int mode) {
         }
         return;
     }
-    if (mode == MODE_BYTE && rtc_is_mmio(addr)) {
-        rtc_write_byte(addr, (uint8_t)(val & 0xFF));
-        return;
-    }
-    if (mode == MODE_DWORD && addr == RTC_ADDR_UNIX_TIME) {
-        rtc_write_dword(addr, (uint32_t)(val & 0xFFFFFFFF));
+    // RTC MMIO writes (0x20020..0x2002F) are ignored for every access width:
+    // the object must never be stored in normal RAM or clobber neighbouring
+    // MMIO registers.
+    if (rtc_is_mmio(addr)) {
+        if (mode == MODE_BYTE) rtc_write_byte(addr, (uint8_t)(val & 0xFF));
+        else if (mode == MODE_WORD) rtc_write_word(addr, (uint16_t)(val & 0xFFFF));
+        else rtc_write_dword(addr, (uint32_t)(val & 0xFFFFFFFF));
         return;
     }
     if (mode == MODE_BYTE && pit_is_mmio(addr)) {
@@ -582,6 +584,15 @@ static void term_putchar(Cpu* cpu, char c) {
     uint32_t rows = cpu->term_res_y ? cpu->term_res_y : TERM_ROWS_I80148;
 
     if (cols == 0 || rows == 0) return;
+
+    // Defensive clamp: if TERM_RES changed (e.g. a switch to/from the 40x30
+    // mode 0x10) without the cursor being resynchronised, keep terminal output
+    // inside the visible grid instead of writing to a wrong cell or dropping
+    // the character because idx >= cols*rows.
+    if (cpu->term_pos_x >= cols) cpu->term_pos_x = cols - 1;
+    if (cpu->term_pos_y >= rows) cpu->term_pos_y = rows - 1;
+    if (cpu->term_cursor_x >= cols) cpu->term_cursor_x = (uint8_t)(cols - 1);
+    if (cpu->term_cursor_y >= rows) cpu->term_cursor_y = (uint8_t)(rows - 1);
 
     uint8_t attr = (uint8_t)(cpu->term_attr & 0xFF);
 
