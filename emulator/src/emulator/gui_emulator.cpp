@@ -402,7 +402,7 @@ bool emulator_config_save(const EmulatorConfig* cfg) {
     FILE* f = fopen(emulator_config_file_path(), "w");
     if (!f) return false;
 
-    fprintf(f, "# Iprocessor emulator configuration\n");
+    fprintf(f, "# IST emulator configuration\n");
     fprintf(f, "# Automatically written on exit. Command-line options override these values.\n\n");
     fprintf(f, "cpu=%s\n", cfg->cpu);
     fprintf(f, "video_card=%s\n", cfg->video_card);
@@ -637,7 +637,7 @@ bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const V
 
     psg_audio_init();
 
-    g_window = SDL_CreateWindow("Iprocessor Emulator",
+    g_window = SDL_CreateWindow("IST Emulator",
                                 SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                 1150, 680, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
     if (!g_window) return false;
@@ -1459,7 +1459,7 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
         float stats_width = 300.0f;
         ImGui::SameLine(ImGui::GetWindowWidth() - stats_width);
-        ImGui::Text("Iprocessor Emulator");
+        ImGui::Text("IST Emulator");
 
         ImGui::EndMainMenuBar();
     }
