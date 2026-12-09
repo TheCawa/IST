@@ -41,6 +41,7 @@ nav:
     - Обзор: getting-started/index.md
     - Установка: getting-started/installation.md
     - Быстрый старт: getting-started/quick-start.md
+    - Командная строка: getting-started/command-line.md
   - Архитектура:
     - Обзор: architecture/index.md
     - Система: architecture/overview.md
@@ -50,6 +51,7 @@ nav:
     - Шина XPB: architecture/xpb.md
     - Прерывания: architecture/interrupts.md
     - Устройства: architecture/devices.md
+    - PSG: architecture/psg.md
   - Процессоры:
     - Обзор: processors/index.md
     - I80148:

@@ -125,9 +125,16 @@ typedef CpuMode_i80148 CpuMode;
 #define TERM_ROWS_I80148        25
 #define VRAM_SIZE_DEFAULT_I80148  (512 * 1024)  // 512 KB default VRAM
 
-// i80148 backend state stored in cpu->backend_data
+// i80148 backend state stored in cpu->backend_data.
+//
+// irq_saved is a small stack of interrupt-enable states: INT/IRQ push the
+// current state and IRET pops it back. Without this, IRET would always enable
+// interrupts - even in a program that never executed STI - and a pending
+// keyboard/mouse/PIT interrupt would send the CPU to an unset IDT entry.
 typedef struct {
     uint64_t regs[REG_COUNT_I80148];
+    uint8_t  irq_saved[8];
+    uint8_t  irq_saved_depth;
 } i80148_State;
 
 // Backend instance exported from cpu_i80148.c

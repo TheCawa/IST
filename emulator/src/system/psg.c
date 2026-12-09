@@ -60,6 +60,10 @@ typedef struct {
 static PsgState g_psg;     // Single instance for the GUI emulator.
 static bool     g_audio_open = false;
 
+// Master output volume (0.0 .. 1.0). Kept outside PsgState so that a CPU
+// reset or an audio shutdown does not change the user's setting.
+static float    g_master_volume = 1.0f;
+
 // Return the PSG state bound to a CPU, or NULL.
 static PsgState* psg_state(Cpu* cpu) {
     if (cpu && cpu->psg_data) return (PsgState*)cpu->psg_data;
@@ -168,6 +172,9 @@ static int16_t psg_generate_sample(PsgState* psg) {
 
     psg_env_tick(psg);
 
+    // Apply the master (host) volume after mixing.
+    mix = (int32_t)(mix * g_master_volume);
+
     // Clamp.
     if (mix >  32767) mix =  32767;
     if (mix < -32768) mix = -32768;
@@ -212,6 +219,16 @@ void psg_audio_shutdown(void) {
         g_audio_open = false;
     }
     memset(&g_psg, 0, sizeof(g_psg));
+}
+
+void psg_set_master_volume(float volume) {
+    if (volume < 0.0f) volume = 0.0f;
+    if (volume > 1.0f) volume = 1.0f;
+    g_master_volume = volume;
+}
+
+float psg_get_master_volume(void) {
+    return g_master_volume;
 }
 
 void psg_bind_cpu(Cpu* cpu) {

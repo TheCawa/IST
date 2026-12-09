@@ -311,6 +311,12 @@ uint64_t cpu_read_mem_i80148(Cpu* cpu, uint32_t addr, int mode) {
     if (mode == MODE_DWORD && addr >= 0x00020110 && addr <= 0x0002011F) {
         return disk_read_dword((Cpu*)cpu, addr);
     }
+    // DISK_DRIVE (0x20116) reads back the selected drive number at every
+    // access width. DWORD goes through disk_read_dword above; BYTE/WORD must
+    // be served here so LOD.B/LOD.W do not fall through to zeroed RAM.
+    if (addr == 0x00020116 && (mode == MODE_BYTE || mode == MODE_WORD)) {
+        return cpu->disk_current_drive;
+    }
     if (mode == MODE_BYTE && addr == 0x0002011A) {
         return disk_read_byte((Cpu*)cpu);
     }
@@ -345,6 +351,12 @@ static void push(Cpu* cpu, uint64_t val);
 static uint64_t pop(Cpu* cpu);
 
 static void cpu_trigger_int(Cpu* cpu, uint8_t vector, uint32_t return_addr) {
+    i80148_State* s = state(cpu);
+    // Remember whether interrupts were enabled, so IRET can restore the exact
+    // state instead of always turning them on.
+    if (s->irq_saved_depth < (uint8_t)sizeof(s->irq_saved)) {
+        s->irq_saved[s->irq_saved_depth++] = cpu->irq_enabled ? 1 : 0;
+    }
     push(cpu, return_addr);
     cpu->irq_enabled = false;
     uint32_t vec_addr = (uint32_t)(state(cpu)->regs[REG_IDTR] + ((uint32_t)vector << 2));
@@ -1250,10 +1262,18 @@ int cpu_step_i80148(Cpu* cpu) {
             cpu_trigger_int(cpu, rd, ic);
             return len;
         }
-        case 0x26: // IRET
+        case 0x26: { // IRET
+            i80148_State* s = state(cpu);
             state(cpu)->regs[REG_IC] = (uint32_t)pop(cpu);
-            cpu->irq_enabled = true;
+            if (s->irq_saved_depth > 0) {
+                // Restore the state saved by INT/IRQ.
+                cpu->irq_enabled = s->irq_saved[--s->irq_saved_depth] != 0;
+            } else {
+                // IRET without a matching interrupt: keep the legacy behavior.
+                cpu->irq_enabled = true;
+            }
             return len;
+        }
         case 0x27: // CLI
             cpu->irq_enabled = false;
             break;

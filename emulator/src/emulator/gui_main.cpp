@@ -75,7 +75,22 @@ static std::string resolve_bios_path(const char* user_path) {
     return "";
 }
 
+// The GUI build has no console window. Pass --console to get one for log output.
+static void emu_console_init(int argc, char* argv[]) {
+    bool want_console = false;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--console") == 0) want_console = true;
+    }
+    if (!want_console || !AllocConsole()) return;
+
+    freopen("CONOUT$", "w", stdout);
+    freopen("CONOUT$", "w", stderr);
+    freopen("CONIN$", "r", stdin);
+    SetConsoleTitleA("IST Emulator log");
+}
+
 int main(int argc, char* argv[]) {
+    emu_console_init(argc, argv);
     SetConsoleOutputCP(65001);
 
     // Register available CPU backends.
@@ -92,7 +107,7 @@ int main(int argc, char* argv[]) {
     if (config.video_card[0]) vc = videocard_find_by_name(config.video_card);
     if (!vc) vc = videocard_get_default();
 
-    // Parse arguments. Usage: emulator [--cpu name] [--bios path] [--ram size] [--vram size] <file> [load_addr] [disk_image] [--vc name]
+    // Parse arguments. Usage: emulator [--console] [--cpu name] [--bios path] [--ram size] [--vram size] <file> [load_addr] [disk_image] [--vc name]
     const char* filename = nullptr;
     uint32_t load_addr = 0;
     bool load_addr_set = false;
@@ -109,14 +124,14 @@ int main(int argc, char* argv[]) {
             if (i + 1 < argc) {
                 ram_size_str = argv[++i];
             } else {
-                std::cerr << "[ERROR] --ram requires a size (e.g. 16M, 512K)\n";
+                emulator_show_error("--ram requires a size (e.g. 16M, 512K)");
                 return 1;
             }
         } else if (strcmp(argv[i], "--vram") == 0) {
             if (i + 1 < argc) {
                 vram_size_str = argv[++i];
             } else {
-                std::cerr << "[ERROR] --vram requires a size (e.g. 512K, 1M)\n";
+                emulator_show_error("--vram requires a size (e.g. 512K, 1M)");
                 return 1;
             }
         } else if (strcmp(argv[i], "--vc") == 0) {
@@ -124,13 +139,13 @@ int main(int argc, char* argv[]) {
                 const char* name = argv[++i];
                 const VideoCard* chosen = videocard_find_by_name(name);
                 if (!chosen) {
-                    std::cerr << "[ERROR] Unknown video card: " << name << "\n";
+                    emulator_show_error("Unknown video card: %s", name);
                     videocard_print_list();
                     return 1;
                 }
                 vc = chosen;
             } else {
-                std::cerr << "[ERROR] --vc requires a video card name\n";
+                emulator_show_error("--vc requires a video card name");
                 videocard_print_list();
                 return 1;
             }
@@ -139,7 +154,7 @@ int main(int argc, char* argv[]) {
                 cpu_name = argv[++i];
                 cpu_from_cli = true;
             } else {
-                std::cerr << "[ERROR] --cpu requires a CPU name\n";
+                emulator_show_error("--cpu requires a CPU name");
                 cpu_backend_print_list();
                 return 1;
             }
@@ -148,9 +163,11 @@ int main(int argc, char* argv[]) {
                 bios_path = argv[++i];
                 bios_from_cli = true;
             } else {
-                std::cerr << "[ERROR] --bios requires a path\n";
+                emulator_show_error("--bios requires a path");
                 return 1;
             }
+        } else if (strcmp(argv[i], "--console") == 0) {
+            // Handled in emu_console_init().
         } else if (!filename) {
             filename = argv[i];
         } else if (!load_addr_set) {
@@ -168,7 +185,7 @@ int main(int argc, char* argv[]) {
         backend = cpu_backend_find("i80148");
     }
     if (!backend) {
-        std::cerr << "[ERROR] Unknown CPU backend: " << cpu_name << "\n";
+        emulator_show_error("Unknown CPU backend: %s", cpu_name);
         cpu_backend_print_list();
         return 1;
     }
@@ -215,7 +232,7 @@ int main(int argc, char* argv[]) {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     if (!emulator_init(&window, &renderer, vc)) {
-        std::cerr << "[ERROR] Failed to initialize graphics subsystem!\n";
+        emulator_show_error("Failed to initialize graphics subsystem: %s", SDL_GetError());
         return 1;
     }
     cpu.update_term_res = (vc && vc->update_term_res) ? vc->update_term_res : NULL;
@@ -259,7 +276,7 @@ int main(int argc, char* argv[]) {
         if (rom_override) {
             // Explicit ROM image replaces the default BIOS.
             if (cpu_load_file(&cpu, filename, 0x00000000) != 0) {
-                std::cerr << "[ERROR] Failed to load ROM/BIOS file!\n";
+                emulator_show_error("Failed to load ROM/BIOS file: %s", filename);
                 emulator_shutdown();
                 return 1;
             }
@@ -270,13 +287,14 @@ int main(int argc, char* argv[]) {
                 load_addr = user_ram;
             }
             if (load_addr < user_ram) {
-                std::cerr << "[ERROR] User programs cannot be loaded below 0x" << std::hex << user_ram
-                          << std::dec << " (reserved for system ROM/MMIO/VRAM window).\n";
+                emulator_show_error("User programs cannot be loaded below 0x%X "
+                                    "(reserved for system ROM/MMIO/VRAM window).",
+                                    (unsigned)user_ram);
                 emulator_shutdown();
                 return 1;
             }
             if (cpu_load_file(&cpu, filename, load_addr) != 0) {
-                std::cerr << "[ERROR] Failed to load binary file!\n";
+                emulator_show_error("Failed to load binary file: %s", filename);
                 emulator_shutdown();
                 return 1;
             }

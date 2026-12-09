@@ -451,6 +451,7 @@ uint32_t disk_read_dword(Cpu* cpu, uint32_t addr) {
         case 0x00020113: return drive->lba >> 16;           // DISK_LBA_HI
         case 0x00020114: return drive->buffer;              // DISK_BUFFER
         case 0x00020115: return drive->count;               // DISK_COUNT
+        case 0x00020116: return cpu->disk_current_drive;    // DISK_DRIVE
         case 0x00020118: return disk_drive_get_size_sectors(drive); // DISK_SIZE
         case 0x00020119: return DISK_SECTOR_SIZE;           // LBA_SIZE (0x0400)
         case 0x0002011A: return disk_read_dword_from_image(cpu); // DISK_DOUT

@@ -33,6 +33,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cctype>
+#include <cstdarg>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -59,6 +60,9 @@ static const CpuBackend* g_current_backend = nullptr;
 // Display scale factor for the screen panel (like browser zoom).
 static float g_display_scale = 1.0f;
 
+// PSG master volume in percent (SYSTEM menu slider).
+static int g_psg_volume = 100;
+
 // Output options (GRAPHICS menu).
 static bool g_display_4_3 = false;   // letterbox/pillarbox the screen to 4:3
 static bool g_bilinear   = false;    // linear texture filtering (smoothing)
@@ -67,6 +71,7 @@ static bool g_bilinear   = false;    // linear texture filtering (smoothing)
 static char g_rom_path[MAX_PATH] = "";
 static char g_load_addr_buf[32] = "0x00050000";
 static bool g_open_load_popup = false;
+static bool g_open_about_popup = false;
 static char g_load_error[128] = "";
 
 // "Open Disk Image..." state
@@ -96,6 +101,90 @@ enum EmuTheme {
     EMU_THEME_DARK  = 1
 };
 static int g_theme = EMU_THEME_LIGHT;
+
+// Open a URL in the host browser (Help > About links).
+static void emu_open_url(const char* url) {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    SDL_OpenURL(url);
+#else
+    (void)url;
+#endif
+}
+
+// The GUI build has no console, so failures are shown in an error window.
+void emulator_show_error(const char* fmt, ...) {
+    char msg[1024];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, args);
+    va_end(args);
+
+    fprintf(stderr, "[ERROR] %s\n", msg);
+    MessageBoxA(nullptr, msg, "IST Emulator", MB_OK | MB_ICONERROR);
+}
+
+// ------------------------------------------------------------------------------
+//  Project logo (About dialog)
+//
+//  windres embeds logo.ico in the executable as Windows icon resources (RT_ICON).
+//  The image is decoded to RGBA and uploaded as a texture, so the program needs
+//  no image file at runtime.
+// ------------------------------------------------------------------------------
+static SDL_Texture* g_logo_tex = nullptr;
+
+// Decode one RT_ICON image (32-bit DIB, bottom-up BGRA) to top-down RGBA.
+static bool emu_logo_load_rgba(int id, std::vector<unsigned char>& rgba, int& w, int& h) {
+    HRSRC res = FindResourceA(nullptr, MAKEINTRESOURCEA(id), (LPCSTR)RT_ICON);
+    if (!res) return false;
+
+    const DWORD size = SizeofResource(nullptr, res);
+    const unsigned char* data = (const unsigned char*)LockResource(LoadResource(nullptr, res));
+    if (!data || size < sizeof(BITMAPINFOHEADER)) return false;
+
+    const BITMAPINFOHEADER* bih = (const BITMAPINFOHEADER*)data;
+    if (bih->biBitCount != 32 || bih->biCompression != BI_RGB) return false;
+
+    w = (int)bih->biWidth;
+    h = (int)(bih->biHeight / 2);  // image pixels followed by the AND mask
+    const size_t offset = bih->biSize + (size_t)bih->biClrUsed * 4;
+    if (w <= 0 || h <= 0 || size < offset + (size_t)w * h * 4) return false;
+
+    rgba.resize((size_t)w * h * 4);
+    for (int y = 0; y < h; y++) {
+        const unsigned char* src = data + offset + (size_t)(h - 1 - y) * w * 4;
+        unsigned char* dst = rgba.data() + (size_t)y * w * 4;
+        for (int x = 0; x < w * 4; x += 4) {
+            dst[x + 0] = src[x + 2];  // R (the DIB stores BGRA)
+            dst[x + 1] = src[x + 1];  // G
+            dst[x + 2] = src[x + 0];  // B
+            dst[x + 3] = src[x + 3];  // A
+        }
+    }
+    return true;
+}
+
+// Upload the largest embedded icon (128x128 in logo.ico) as a texture.
+static void emu_logo_init(SDL_Renderer* renderer) {
+    std::vector<unsigned char> best, pixels;
+    int bw = 0, bh = 0, w = 0, h = 0;
+    for (int id = 1; id <= 4; id++) {  // 128, 64, 48 and 32 pixel images
+        if (emu_logo_load_rgba(id, pixels, w, h) && w > bw) {
+            bw = w;
+            bh = h;
+            best.swap(pixels);
+        }
+    }
+    if (!bw) return;
+
+    g_logo_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, bw, bh);
+    if (!g_logo_tex) return;
+
+    SDL_SetTextureBlendMode(g_logo_tex, SDL_BLENDMODE_BLEND);
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+    SDL_SetTextureScaleMode(g_logo_tex, SDL_ScaleModeLinear);
+#endif
+    SDL_UpdateTexture(g_logo_tex, nullptr, best.data(), bw * 4);
+}
 
 // Green used for status messages; the light-theme green is unreadable on dark.
 static ImVec4 emu_success_color() {
@@ -321,6 +410,7 @@ void emulator_config_defaults(EmulatorConfig* cfg) {
     cfg->max_steps = 100000;
     cfg->frame_budget_ms = 10;
     cfg->disk_drive = 0;
+    cfg->psg_volume = 100;
     cfg->valid = false;
 }
 
@@ -386,6 +476,8 @@ bool emulator_config_load(EmulatorConfig* cfg) {
             cfg->frame_budget_ms = atoi(val);
         } else if (strcmp(key, "disk_drive") == 0) {
             cfg->disk_drive = atoi(val);
+        } else if (strcmp(key, "psg_volume") == 0) {
+            cfg->psg_volume = atoi(val);
         } else {
             continue;
         }
@@ -424,6 +516,7 @@ bool emulator_config_save(const EmulatorConfig* cfg) {
     fprintf(f, "max_steps=%d\n", cfg->max_steps);
     fprintf(f, "frame_budget_ms=%d\n", cfg->frame_budget_ms);
     fprintf(f, "disk_drive=%d\n", cfg->disk_drive);
+    fprintf(f, "psg_volume=%d\n", cfg->psg_volume);
 
     fclose(f);
     return true;
@@ -461,6 +554,9 @@ void emulator_apply_config(const EmulatorConfig* cfg) {
     }
     if (cfg->disk_drive >= 0 && cfg->disk_drive < DISK_MAX_DRIVES)
         g_disk_drive_idx = cfg->disk_drive;
+
+    g_psg_volume = (cfg->psg_volume < 0) ? 0 : (cfg->psg_volume > 100 ? 100 : cfg->psg_volume);
+    psg_set_master_volume(g_psg_volume / 100.0f);
 }
 
 void emulator_capture_config(EmulatorConfig* cfg, const Cpu* cpu) {
@@ -493,6 +589,7 @@ void emulator_capture_config(EmulatorConfig* cfg, const Cpu* cpu) {
     cfg->max_steps = g_cpu_max_steps;
     cfg->frame_budget_ms = g_cpu_budget_ms;
     cfg->disk_drive = g_disk_drive_idx;
+    cfg->psg_volume = g_psg_volume;
     cfg->valid = true;
 }
 
@@ -659,6 +756,8 @@ bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const V
 
     ImGui_ImplSDL2_InitForSDLRenderer(g_window, renderer);
     ImGui_ImplSDLRenderer2_Init(renderer);
+
+    emu_logo_init(renderer);
 
     *out_window = g_window;
     *out_renderer = renderer;
@@ -1245,7 +1344,7 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                         "Iprocessor state (*.ips)\0*.ips\0All files (*.*)\0*.*\0",
                         "Save machine state", "ips")) {
                     if (!save_machine_state(cpu, path)) {
-                        fprintf(stderr, "[ERROR] Failed to save state to %s\n", path);
+                        emulator_show_error("Failed to save state to %s", path);
                     }
                 }
             }
@@ -1255,7 +1354,7 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                         "Iprocessor state (*.ips)\0*.ips\0All files (*.*)\0*.*\0",
                         "Load machine state")) {
                     if (!load_machine_state(cpu, path, memory)) {
-                        fprintf(stderr, "[ERROR] Failed to load state from %s\n", path);
+                        emulator_show_error("Failed to load state from %s", path);
                     }
                 }
             }
@@ -1389,6 +1488,13 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             if (g_cpu_budget_ms < 1) g_cpu_budget_ms = 1;
             if (g_cpu_budget_ms > 15) g_cpu_budget_ms = 15;
 
+            ImGui::Separator();
+            ImGui::Text("Audio (PSG)");
+            ImGui::SetNextItemWidth(160.0f);
+            if (ImGui::SliderInt("PSG volume", &g_psg_volume, 0, 100, "%d%%")) {
+                psg_set_master_volume(g_psg_volume / 100.0f);
+            }
+
             ImGui::EndMenu();
         }
 
@@ -1457,11 +1563,63 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             ImGui::EndMenu();
         }
 
-        float stats_width = 300.0f;
-        ImGui::SameLine(ImGui::GetWindowWidth() - stats_width);
-        ImGui::Text("IST Emulator");
+        if (ImGui::BeginMenu("HELP")) {
+            if (ImGui::MenuItem("About")) {
+                g_open_about_popup = true;
+            }
+            ImGui::EndMenu();
+        }
 
         ImGui::EndMainMenuBar();
+    }
+
+    // --- About modal (HELP > About) ---
+    if (g_open_about_popup) {
+        ImGui::OpenPopup("About IST Emulator");
+        g_open_about_popup = false;
+    }
+    if (ImGui::BeginPopupModal("About IST Emulator", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (g_logo_tex) {
+            ImGui::Image((ImTextureID)(intptr_t)g_logo_tex, ImVec2(64, 64));
+            ImGui::SameLine();
+        }
+
+        ImGui::BeginGroup();
+        ImGui::Text("IST Emulator");
+        ImGui::Text("Version %s", IST_VERSION);
+        ImGui::TextDisabled("Emulator of the IST virtual computer");
+        ImGui::EndGroup();
+
+        ImGui::Spacing();
+        ImGui::TextWrapped("Runs programs for the i80148 and i8046 processors with the PC48 "
+                           "peripherals: video, disk, timer, RTC, keyboard, mouse, FPU, PSG and RNG.");
+        ImGui::Separator();
+        ImGui::Text("Copyright (C) 2026 TheCawa <vos80584@gmail.com>");
+        ImGui::Text("License: GNU General Public License v3.0 (GPL-3.0)");
+        ImGui::Spacing();
+
+        if (ImGui::Button("Source code", ImVec2(120, 0))) {
+            emu_open_url("https://github.com/TheCawa/IST/");
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Bug tracker", ImVec2(120, 0))) {
+            emu_open_url("https://github.com/TheCawa/IST/issues/");
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Documentation", ImVec2(130, 0))) {
+            emu_open_url("https://thecawa.github.io/IST/");
+        }
+
+        ImGui::Spacing();
+        ImGui::TextDisabled("Third-party libraries:");
+        ImGui::BulletText("SDL2 - zlib license");
+        ImGui::BulletText("Dear ImGui - MIT license");
+        ImGui::BulletText("stb_truetype, stb_textedit, stb_rectpack (inside ImGui) - MIT / public domain");
+        ImGui::Spacing();
+        if (ImGui::Button("Close", ImVec2(120, 0))) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
     }
 
     // --- Load ROM modal ---
@@ -1774,6 +1932,7 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
             ImGui::EndTabItem();
         }
+
         ImGui::EndTabBar();
     }
 
@@ -1898,6 +2057,11 @@ bool emulator_handle_events(Cpu* cpu) {
 
 void emulator_shutdown() {
     psg_audio_shutdown();
+
+    if (g_logo_tex) {
+        SDL_DestroyTexture(g_logo_tex);
+        g_logo_tex = nullptr;
+    }
 
     ImGui_ImplSDLRenderer2_Shutdown();
     ImGui_ImplSDL2_Shutdown();

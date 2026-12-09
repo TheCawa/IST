@@ -64,7 +64,7 @@ $(DIST_DIR):
 
 $(TARGET): $(C_OBJECTS) $(GUI_OBJECTS) $(RC_OBJ) | $(DIST_DIR)
 	@echo [LINK] Linking $(TARGET_NAME)...
-	$(CXX) $(C_OBJECTS) $(GUI_OBJECTS) $(RC_OBJ) -o $@ $(LDFLAGS)
+	$(CXX) $(C_OBJECTS) $(GUI_OBJECTS) $(RC_OBJ) -o $@ -mwindows $(LDFLAGS)
 
 # Pattern rules for C sources (preserve subdirectory structure)
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.c | $(BUILD_DIR)

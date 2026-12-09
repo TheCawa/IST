@@ -4,6 +4,9 @@
 #include "cpu_api.h"
 #include "videocard.h"
 
+// Project version shown in the window title and in Help > About.
+#define IST_VERSION "1.0.0-dev.1"
+
 // Initialize SDL2, Dear ImGui and the selected video card.
 bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const VideoCard* vc);
 
@@ -76,6 +79,7 @@ typedef struct EmulatorConfig {
     int   max_steps;                            // Max steps per frame
     int   frame_budget_ms;                      // Adaptive frame budget
     int   disk_drive;                           // Last selected disk drive index
+    int   psg_volume;                           // PSG master volume in percent (0-100)
     bool  valid;                                // A config file was loaded
 } EmulatorConfig;
 
@@ -98,6 +102,9 @@ bool emulator_save_current_config(const Cpu* cpu);
 
 // Remember which BIOS is currently loaded (shown in the BIOS tab and saved).
 void emulator_set_bios_path(const char* path);
+
+// Report a failure: write it to stderr and open an error window.
+void emulator_show_error(const char* fmt, ...);
 
 // Properly destroy all contexts
 void emulator_shutdown();

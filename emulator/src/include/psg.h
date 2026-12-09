@@ -71,6 +71,12 @@ extern "C" {
 bool psg_audio_init(void);
 void psg_audio_shutdown(void);
 
+// Master output volume in the range 0.0 (mute) .. 1.0 (full). The value is
+// applied to the mixed output of every channel, so guest programs keep their
+// per-channel volumes and the user controls the final level.
+void  psg_set_master_volume(float volume);
+float psg_get_master_volume(void);
+
 // Bind a Cpu instance to the audio generator.
 void psg_bind_cpu(Cpu* cpu);
 
