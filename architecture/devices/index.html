@@ -14,7 +14,7 @@
         <link rel="prev" href="../interrupts/">
       
       
-        <link rel="next" href="../../processors/">
+        <link rel="next" href="../psg/">
       
       
         
@@ -533,6 +533,34 @@
     
   
     Быстрый старт
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/command-line/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Командная строка
   
 
     
@@ -1087,6 +1115,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../psg/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PSG
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2944,6 +3000,7 @@
 </tbody>
 </table>
 <h2 id="psg-звукогенератор">PSG (звукогенератор)<a class="headerlink" href="#psg-звукогенератор" title="Permanent link">&para;</a></h2>
+<p>Подробное описание регистров, огибающей, шума и примеры на ассемблере - в отдельном разделе <strong><a href="../psg/">PSG</a></strong>.</p>
 <p>Программируемый звукогенератор с тремя тональными каналами и каналом шума.</p>
 <p><strong>Параметры:</strong></p>
 <ul>
@@ -2999,6 +3056,8 @@
 </tr>
 </tbody>
 </table>
+<p><code>PSG_ENV_LEVEL</code> - только для чтения, возвращает текущий уровень огибающей (0-15).</p>
+<p>Общая громкость PSG настраивается в меню эмулятора <strong>SYSTEM → PSG volume</strong> и не меняет регистры устройства.</p>
 <h2 id="rng-генератор-случайных-чисел">RNG (генератор случайных чисел)<a class="headerlink" href="#rng-генератор-случайных-чисел" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Чтение <code>RNG_RAND</code> продвигает генератор и возвращает следующее значение.</li>

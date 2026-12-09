@@ -546,6 +546,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/command-line/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Командная строка
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -995,6 +1023,34 @@
     
   
     Устройства
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../psg/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PSG
   
 
     
@@ -2797,10 +2853,13 @@
 <td><code>00020028h</code></td>
 <td>R</td>
 <td><code>RTC_UNIX_TIME</code></td>
-<td>Unix time (32-бит, little-endian)</td>
+<td>Unix time (32-бит, big-endian, старший байт первый)</td>
 </tr>
 </tbody>
 </table>
+<p>Регистры RTC доступны побайтно, а более широкие чтения собираются в порядке
+big-endian (как и вся шина данных i48): чтение <code>dword</code> по адресу <code>00020028h</code>
+возвращает Unix time, чтение <code>dword</code> по адресу <code>00020020h</code> — <code>SEC:MIN:HOUR:DAY</code>.</p>
 <h3 id="программируемый-таймер-pit">Программируемый таймер (PIT)<a class="headerlink" href="#программируемый-таймер-pit" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -3070,10 +3129,11 @@
 <td><code>000200BEh</code></td>
 <td>R</td>
 <td><code>PSG_ENV_LEVEL</code></td>
-<td>Текущий уровень огибающей (0-15)</td>
+<td>Текущий уровень огибающей (0-15), только чтение</td>
 </tr>
 </tbody>
 </table>
+<p>Подробное описание PSG - в разделе <a href="../psg/">PSG</a>.</p>
 <h3 id="классы-устройств">Классы устройств<a class="headerlink" href="#классы-устройств" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -3196,7 +3256,7 @@
 <td><code>00020116h</code></td>
 <td>R/W</td>
 <td><code>DISK_DRIVE</code></td>
-<td>Номер диска</td>
+<td>Номер диска; чтение возвращает текущий выбранный диск (0-3)</td>
 </tr>
 <tr>
 <td><code>0107h</code></td>

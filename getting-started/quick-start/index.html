@@ -14,7 +14,7 @@
         <link rel="prev" href="../installation/">
       
       
-        <link rel="next" href="../../architecture/">
+        <link rel="next" href="../command-line/">
       
       
         
@@ -666,10 +666,49 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#8-консоль-и-журнал" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Консоль и журнал
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../command-line/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Командная строка
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -945,6 +984,34 @@
     
   
     Устройства
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/psg/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PSG
   
 
     
@@ -2361,6 +2428,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#8-консоль-и-журнал" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Консоль и журнал
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2473,11 +2551,20 @@
 <li>объём RAM и VRAM;</li>
 <li>образы дисков для каждого привода;</li>
 <li>разрешение, масштаб и цветовая глубина;</li>
-<li>режим скорости CPU.</li>
+<li>режим скорости CPU;</li>
+<li>громкость PSG.</li>
 </ul>
 <p>При следующем запуске всё это восстанавливается автоматически. Параметры
 командной строки (<code>--cpu</code>, <code>--vc</code>, <code>--bios</code>, <code>--ram</code>, <code>--vram</code>) имеют приоритет
 над сохранёнными значениями.</p>
+<h2 id="8-консоль-и-журнал">8. Консоль и журнал<a class="headerlink" href="#8-консоль-и-журнал" title="Permanent link">&para;</a></h2>
+<p>По умолчанию <code>emulator.exe</code> запускается без окна консоли. Сообщения BIOS и
+предупреждения при этом не видны.</p>
+<p>Чтобы открыть окно консоли с этими сообщениями, добавьте параметр <code>--console</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>emulator.exe --console
+</code></pre></div>
+<p>Если запуск не удался, эмулятор показывает окно с текстом ошибки.</p>
+<p>Полный список параметров: <a href="../command-line/">Параметры командной строки</a>.</p>
 
 
 
