@@ -5,7 +5,7 @@
 #include "videocard.h"
 
 // Project version shown in the window title and in Help > About.
-#define IST_VERSION "1.0.0-dev.1"
+#define IST_VERSION "1.0.0-dev.2"
 
 // Initialize SDL2, Dear ImGui and the selected video card.
 bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const VideoCard* vc);

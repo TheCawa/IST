@@ -52,20 +52,8 @@ static std::string resolve_bios_path(const char* user_path) {
     }
     std::string exe_dir = get_exe_dir();
     const char* candidates[] = {
-        "BIOS/i80148/CBIOS.bin",
-        "BIOS/i80148/BIOS.bin",
-        "../i80148/PC48/BIOS/i80148/CBIOS.bin",
-        "../i80148/PC48/BIOS/i80148/BIOS.bin",
-        "../../i80148/PC48/BIOS/i80148/CBIOS.bin",
-        "../../i80148/PC48/BIOS/i80148/BIOS.bin",
-        "../../../i80148/PC48/BIOS/i80148/CBIOS.bin",
-        "../../../i80148/PC48/BIOS/i80148/BIOS.bin",
-        "i80148/PC48/BIOS/i80148/CBIOS.bin",
-        "i80148/PC48/BIOS/i80148/BIOS.bin",
-        "CBIOS.bin",
-        "CBIOS/CBIOS.bin",
-        "../i80148/PC48/Programs/CBIOS/CBIOS.bin",
-        "../../i80148/PC48/Programs/CBIOS/CBIOS.bin"
+        "bios/i80148/CBIOS.bin",
+        "roms/i80148/CBIOS.bin",
     };
     for (const char* cand : candidates) {
         std::string path = exe_dir.empty() ? cand : (exe_dir + "/" + cand);

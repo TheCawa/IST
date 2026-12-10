@@ -28,7 +28,7 @@
 #define PSG_CHANNELS 3
 
 // Maximum amplitude per channel before mixing (keeps headroom).
-#define PSG_CHANNEL_AMP 2000
+#define PSG_CHANNEL_AMP 8000   
 
 // Simple PSG state: 3 square-wave channels + noise + envelope.
 typedef struct {
@@ -59,6 +59,7 @@ typedef struct {
 
 static PsgState g_psg;     // Single instance for the GUI emulator.
 static bool     g_audio_open = false;
+static SDL_AudioDeviceID g_audio_dev = 0;
 
 // Master output volume (0.0 .. 1.0). Kept outside PsgState so that a CPU
 // reset or an audio shutdown does not change the user's setting.
@@ -149,18 +150,15 @@ static int16_t psg_generate_sample(PsgState* psg) {
         bool tone_on  = (psg->mixer & (PSG_MIXER_TONE0  << ch)) != 0;
         bool noise_on = (psg->mixer & (PSG_MIXER_NOISE0 << ch)) != 0;
 
-        uint8_t out = 0;
-        if (tone_on)  out |= psg->tone_output[ch];
-        if (noise_on) out |= psg->noise_output;
-
-        if (out) {
+        if (tone_on || noise_on) {
             uint8_t vol = psg->volume[ch] & 0x0F;
-            if (psg->volume[ch] & PSG_VOL_ENV) {
-                vol = psg->env_level;
-            }
-            // Logarithmic-ish amplitude scale (similar to AY volume curve).
+            if (psg->volume[ch] & PSG_VOL_ENV) vol = psg->env_level;
             int32_t amp = (int32_t)(PSG_CHANNEL_AMP * (vol / 15.0));
-            mix += amp;
+
+            uint8_t bit = 0;
+            if (tone_on)  bit |= psg->tone_output[ch];
+            if (noise_on) bit |= psg->noise_output;
+            mix += bit ? amp : -amp;
         }
     }
 
@@ -184,12 +182,12 @@ static int16_t psg_generate_sample(PsgState* psg) {
 // SDL audio callback.
 static void psg_audio_callback(void* userdata, Uint8* stream, int len) {
     (void)userdata;
-    PsgState* psg = &g_psg;
     int16_t* out = (int16_t*)stream;
-    int samples = len / sizeof(int16_t);
-
-    for (int i = 0; i < samples; i++) {
-        out[i] = psg_generate_sample(psg);
+    int frames = len / (2 * (int)sizeof(int16_t));  // stereo frames
+    for (int i = 0; i < frames; i++) {
+        int16_t s = psg_generate_sample(&g_psg);
+        out[i * 2 + 0] = s;
+        out[i * 2 + 1] = s;
     }
 }
 
@@ -197,27 +195,30 @@ bool psg_audio_init(void) {
     if (g_audio_open) return true;
 
     SDL_AudioSpec want, have;
-    memset(&want, 0, sizeof(want));
+    SDL_zero(want);
     want.freq = PSG_SAMPLE_RATE;
     want.format = AUDIO_S16SYS;
-    want.channels = 1;
-    want.samples = PSG_AUDIO_BUFFER_SAMPLES;
+    want.channels = 2;
+    want.samples = 1024;
     want.callback = psg_audio_callback;
 
-    if (SDL_OpenAudio(&want, &have) < 0) {
-        fprintf(stderr, "[WARN] Failed to open PSG audio: %s\n", SDL_GetError());
+    g_audio_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have,
+                                       SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+    if (g_audio_dev == 0) {
+        fprintf(stderr, "[WARN] SDL_OpenAudioDevice failed: %s\n", SDL_GetError());
         return false;
     }
-    SDL_PauseAudio(0);
+    SDL_PauseAudioDevice(g_audio_dev, 0);
     g_audio_open = true;
     return true;
 }
 
 void psg_audio_shutdown(void) {
-    if (g_audio_open) {
-        SDL_CloseAudio();
-        g_audio_open = false;
+    if (g_audio_dev) {
+        SDL_CloseAudioDevice(g_audio_dev);
+        g_audio_dev = 0;
     }
+    g_audio_open = false;
     memset(&g_psg, 0, sizeof(g_psg));
 }
 
@@ -302,12 +303,30 @@ void psg_write_byte(Cpu* cpu, uint32_t addr, uint8_t val) {
     if (!psg) return;
 
     switch (addr) {
-        case PSG_ADDR_TONE0:       psg->tone_period[0] = (psg->tone_period[0] & 0xFF00) | val; break;
-        case PSG_ADDR_TONE0 + 1:   psg->tone_period[0] = (psg->tone_period[0] & 0x00FF) | ((uint16_t)val << 8); break;
-        case PSG_ADDR_TONE1:       psg->tone_period[1] = (psg->tone_period[1] & 0xFF00) | val; break;
-        case PSG_ADDR_TONE1 + 1:   psg->tone_period[1] = (psg->tone_period[1] & 0x00FF) | ((uint16_t)val << 8); break;
-        case PSG_ADDR_TONE2:       psg->tone_period[2] = (psg->tone_period[2] & 0xFF00) | val; break;
-        case PSG_ADDR_TONE2 + 1:   psg->tone_period[2] = (psg->tone_period[2] & 0x00FF) | ((uint16_t)val << 8); break;
+        case PSG_ADDR_TONE0:
+            psg->tone_period[0] = (psg->tone_period[0] & 0xFF00) | val;
+            psg->tone_counter[0] = psg->tone_period[0] ? psg->tone_period[0] : 1;
+            break;
+        case PSG_ADDR_TONE0 + 1:
+            psg->tone_period[0] = (psg->tone_period[0] & 0x00FF) | ((uint16_t)val << 8);
+            psg->tone_counter[0] = psg->tone_period[0] ? psg->tone_period[0] : 1;
+            break;
+        case PSG_ADDR_TONE1:
+            psg->tone_period[1] = (psg->tone_period[1] & 0xFF00) | val;
+            psg->tone_counter[1] = psg->tone_period[1] ? psg->tone_period[1] : 1;
+            break;
+        case PSG_ADDR_TONE1 + 1:
+            psg->tone_period[1] = (psg->tone_period[1] & 0x00FF) | ((uint16_t)val << 8);
+            psg->tone_counter[1] = psg->tone_period[1] ? psg->tone_period[1] : 1;
+            break;
+        case PSG_ADDR_TONE2:
+            psg->tone_period[2] = (psg->tone_period[2] & 0xFF00) | val;
+            psg->tone_counter[2] = psg->tone_period[2] ? psg->tone_period[2] : 1;
+            break;
+        case PSG_ADDR_TONE2 + 1:
+            psg->tone_period[2] = (psg->tone_period[2] & 0x00FF) | ((uint16_t)val << 8);
+            psg->tone_counter[2] = psg->tone_period[2] ? psg->tone_period[2] : 1;
+            break;
         case PSG_ADDR_NOISE:       psg->noise_period = val; psg->noise_counter = 1; break;
         case PSG_ADDR_MIXER:       psg->mixer = val; break;
         case PSG_ADDR_VOL0:        psg->volume[0] = val; break;

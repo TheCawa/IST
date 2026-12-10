@@ -69,7 +69,7 @@ static bool g_bilinear   = false;    // linear texture filtering (smoothing)
 
 // "Open ROM..." state
 static char g_rom_path[MAX_PATH] = "";
-static char g_load_addr_buf[32] = "0x00050000";
+static char g_load_addr_buf[32] = "0x00060000";
 static bool g_open_load_popup = false;
 static bool g_open_about_popup = false;
 static char g_load_error[128] = "";
@@ -1018,13 +1018,8 @@ static bool has_bin_extension(const std::string& name) {
 static std::string find_bios_root() {
     std::string exe_dir = emu_exe_dir();
     const char* candidates[] = {
-        "BIOS",
-        "../i80148/PC48/BIOS",
-        "../../i80148/PC48/BIOS",
-        "../../../i80148/PC48/BIOS",
-        "i80148/PC48/BIOS",
-        "../i80148/PC48/BIOS",
-        "../../i80148/PC48/BIOS"
+        "bios",
+        "roms"
     };
 
     for (const char* rel : candidates) {
@@ -1255,16 +1250,22 @@ static void render_bios_tab(Cpu* cpu, std::vector<uint8_t>& memory,
                          g_bios_selected < (int)g_bios_entries.size();
     if (!has_selection) ImGui::BeginDisabled();
     if (ImGui::Button("Load selected BIOS", ImVec2(180, 0))) {
-        load_bios_file(cpu, memory, vram,
-                       g_bios_entries[g_bios_selected].path.c_str());
+        if (g_bios_selected >= 0 &&
+            g_bios_selected < (int)g_bios_entries.size()) {
+            load_bios_file(cpu, memory, vram,
+                           g_bios_entries[g_bios_selected].path.c_str());
+        }
     }
     if (!has_selection) ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Clear selection", ImVec2(130, 0))) {
         g_bios_selected = -1;
+        has_selection = false;
     }
-    if (has_selection) {
-        ImGui::TextWrapped("Selected: %s", g_bios_entries[g_bios_selected].path.c_str());
+    if (g_bios_selected >= 0 &&
+        g_bios_selected < (int)g_bios_entries.size()) {
+        ImGui::TextWrapped("Selected: %s",
+                           g_bios_entries[g_bios_selected].path.c_str());
     }
 }
 
@@ -1591,7 +1592,7 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
         ImGui::EndGroup();
 
         ImGui::Spacing();
-        ImGui::TextWrapped("Runs programs for the i80148 and i8046 processors with the PC48 "
+        ImGui::TextWrapped("Runs programs for the IST processors with the PC48 "
                            "peripherals: video, disk, timer, RTC, keyboard, mouse, FPU, PSG and RNG.");
         ImGui::Separator();
         ImGui::Text("Copyright (C) 2026 TheCawa <vos80584@gmail.com>");
