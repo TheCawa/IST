@@ -2,7 +2,6 @@
 
 .text
 init:
-	CLI
 	LDI.dw IX, 0x00020019
 	LDI.b XL1, 0x05
 	STR.b XL1, [IX]

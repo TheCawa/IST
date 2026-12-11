@@ -1,6 +1,16 @@
 .org 0x00000000
 
 .text
+preinit:
+	CLI
+	JMP init
+	NOP
+biosman: .dd 0x0000B105
+biosver: .dd 0x00000002
+biosstr: .db "MINBIOS v0.0.2", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+rdsec: .dd rd_disk
+wrsec: .dd wr_disk
+
 init:
 	CLI
 	LDI.dw IX, 0x00020019

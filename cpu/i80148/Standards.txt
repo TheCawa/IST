@@ -3,6 +3,26 @@
   BIOS STANDARD
  ========================================
  
+ BIOS Data and functions block
+ -----------------------------
+ 0x00000008 = BiosMan (Dword; BIOS Manufacturer)
+ 0x0000000C = BiosVer (Dword; BIOS Version)
+ 0x00000010 = BiosStr (32 Bytes; String; Bios manufacturer and version string)
+ 0x00000030 = rd_disk (Dword; Read disk sector descriptor)
+ 0x00000034 = wr_disk (Dword; Write disk sector descriptor)
+ 
+ -# Important! BiosStr must be 32 bytes long!
+ -# Example from FBIOS 0.3.061:
+ -#  BiosMan = 0x000FB105;
+ -#  BiosVer = 0x0003003D;
+ -#  BiosStr = "FBIOS v0.3.061", 0x00;
+ 
+ -# WARNING! This BiosMan values is already taken: 
+ -#  0x000FB105 (FBIOS), 
+ -#  0x000CB105 (CBIOS),
+ -#  0x0000B105 (MinBIOS)
+ 
+ 
  Calls and interupts
  -------------------
  IRQ:
@@ -47,16 +67,16 @@
  -#		LOD.dw A1, [0x000300104] ; rd_disk
  -#		CALLR A1
  
-	0x00030104 - Read disk (IX - dest; EX2 - LBA ptr; EX3 - LBA ctr)
-	0x00030108 - Write disk (IX - src; EX2 - LBA ptr; EX3 - LBA ctr)
-	0x0004FC00 - Video service (EX1 - func; EX2 - arg1; EX3 - arg2; EX4 - arg3)
-	0x0004FC04 - Disk services (EX1 - func; IX - dest/src; EX2 - LBA ptr; EX3 - LBA ctr)
-	0x0004FC08 - Serial port services
-	0x0004FC0C - Parallel port services
-	0x0004FC10 - Kbd services
-	0x0004FC14 - XPB services
-	0x0004FC18-0x0004FDFC - Reserved
-	0x0004FE00-0x0004FFFC - System calls
+	0x00030104 (0x00000030) - Read disk (IX - dest; EX2 - LBA ptr; EX3 - LBA ctr)
+	0x00030108 (0x00000034) - Write disk (IX - src; EX2 - LBA ptr; EX3 - LBA ctr)
+	0x0004FC00              - Video service (EX1 - func; EX2 - arg1; EX3 - arg2; EX4 - arg3)
+	0x0004FC04              - Disk services (EX1 - func; IX - dest/src; EX2 - LBA ptr; EX3 - LBA ctr)
+	0x0004FC08              - Serial port services
+	0x0004FC0C              - Parallel port services
+	0x0004FC10              - Kbd services
+	0x0004FC14              - XPB services
+	0x0004FC18-0x0004FDFC   - Reserved
+	0x0004FE00-0x0004FFFC   - System calls
 	
  BOOTLOAD
  --------
@@ -130,3 +150,36 @@ CASM148:
  BIOS must jump to 0x00060008!
 
  .p.s. 0xB007AB1E in hexspeak means "BOOTABLE"
+ 
+ 
+ BIOS INITIALIZATION
+ -------------------
+ When writing your own BIOS, it must start with these lines:
+     .org 0x00000000
+
+     .text
+     preinit:
+	     CLI
+	     JMP init
+	     NOP
+     biosman: .dd <dword>
+     biosver: .dd <dword>
+     biosstr: .db <32 bytes>
+     rdsec: .dd <read sector function label>
+     wrsec: .dd <write sector function label>
+
+     init:
+	     LDI.dw IX, 0x00020019
+	     LDI.b XL1, 0x05
+	     STR.b XL1, [IX]
+	     LDI.b XL1, 0x03
+	     STR.b XL1, [IX]
+	     LDI.b XL1, 0x07
+	     STR.b XL1, [IX+2]
+	     STR.b R0, [IX+1]
+	     LDI.b XL1, 0x01
+	     STR.b XL1, [IX]
+	     LDI.dw SP, 0x0004FF00
+	     LDI.dw BP, 0x00047F80
+		 
+ 
