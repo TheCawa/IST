@@ -29,6 +29,7 @@
 #include "videocard.h"
 #include "videocards.h"
 #include "cpu_api.h"
+#include "discord_rpc.h"
 #include <cstring>
 #include <cstdlib>
 #include <cstdio>
@@ -101,6 +102,12 @@ enum EmuTheme {
     EMU_THEME_DARK  = 1
 };
 static int g_theme = EMU_THEME_LIGHT;
+
+// Settings window (HELP > Preferences...).
+static bool g_open_settings = false;
+static bool g_discord_enabled = true;
+static int g_language = 0;          // 0 = English (only option for now, see #24)
+static bool g_check_updates = false; // Persisted stub for #28
 
 // Open a URL in the host browser (Help > About links).
 static void emu_open_url(const char* url) {
@@ -405,6 +412,9 @@ void emulator_config_defaults(EmulatorConfig* cfg) {
     cfg->bilinear = 0;
     cfg->color_depth = 8;
     cfg->theme = EMU_THEME_LIGHT;
+    cfg->discord_rpc = 1;
+    cfg->language = 0;
+    cfg->check_updates = 0;
     cfg->speed_mode = CPU_SPEED_ADAPTIVE;
     cfg->fixed_steps = 50;
     cfg->max_steps = 100000;
@@ -466,6 +476,12 @@ bool emulator_config_load(EmulatorConfig* cfg) {
             cfg->color_depth = atoi(val);
         } else if (strcmp(key, "theme") == 0) {
             cfg->theme = atoi(val);
+        } else if (strcmp(key, "discord_rpc") == 0) {
+            cfg->discord_rpc = atoi(val) ? 1 : 0;
+        } else if (strcmp(key, "language") == 0) {
+            cfg->language = atoi(val);
+        } else if (strcmp(key, "check_updates") == 0) {
+            cfg->check_updates = atoi(val) ? 1 : 0;
         } else if (strcmp(key, "speed_mode") == 0) {
             cfg->speed_mode = atoi(val);
         } else if (strcmp(key, "fixed_steps") == 0) {
@@ -511,6 +527,9 @@ bool emulator_config_save(const EmulatorConfig* cfg) {
     fprintf(f, "bilinear=%d\n", cfg->bilinear ? 1 : 0);
     fprintf(f, "color_depth=%d\n", cfg->color_depth);
     fprintf(f, "theme=%d\n", cfg->theme);
+    fprintf(f, "discord_rpc=%d\n", cfg->discord_rpc ? 1 : 0);
+    fprintf(f, "language=%d\n", cfg->language);
+    fprintf(f, "check_updates=%d\n", cfg->check_updates ? 1 : 0);
     fprintf(f, "speed_mode=%d\n", cfg->speed_mode);
     fprintf(f, "fixed_steps=%d\n", cfg->fixed_steps);
     fprintf(f, "max_steps=%d\n", cfg->max_steps);
@@ -540,6 +559,10 @@ void emulator_apply_config(const EmulatorConfig* cfg) {
 
     g_color_depth = (cfg->color_depth == 4) ? 4 : 8;
     g_theme = (cfg->theme == EMU_THEME_DARK) ? EMU_THEME_DARK : EMU_THEME_LIGHT;
+
+    g_discord_enabled = (cfg->discord_rpc != 0);
+    g_language = 0;  // English is the only language for now (see #24).
+    g_check_updates = (cfg->check_updates != 0);
 
     int speed = cfg->speed_mode;
     if (speed < CPU_SPEED_ADAPTIVE) speed = CPU_SPEED_ADAPTIVE;
@@ -584,6 +607,9 @@ void emulator_capture_config(EmulatorConfig* cfg, const Cpu* cpu) {
     cfg->bilinear = g_bilinear ? 1 : 0;
     cfg->color_depth = g_color_depth;
     cfg->theme = g_theme;
+    cfg->discord_rpc = g_discord_enabled ? 1 : 0;
+    cfg->language = g_language;
+    cfg->check_updates = g_check_updates ? 1 : 0;
     cfg->speed_mode = (int)g_cpu_speed_mode;
     cfg->fixed_steps = g_cpu_fixed_steps;
     cfg->max_steps = g_cpu_max_steps;
@@ -782,6 +808,7 @@ bool emulator_switch_cpu(Cpu* cpu, const CpuBackend* new_backend, std::vector<ui
     vram.assign(vram_kb * 1024, 0);
     cpu_init(cpu, new_backend, memory.data(), memory.size(), vram.data(), vram.size());
     g_current_backend = new_backend;
+    discord_rpc_set_details(new_backend->description);
 
     for (int i = 0; i < DISK_MAX_DRIVES; i++) {
         if (saved_disk_paths[i][0]) {
@@ -1446,22 +1473,6 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
             ImGui::Separator();
 
-            const char* theme_names[] = { "Light", "Dark (VS Code)" };
-            int theme_idx = (g_theme == EMU_THEME_DARK) ? 1 : 0;
-            if (ImGui::BeginCombo("Theme", theme_names[theme_idx])) {
-                for (int i = 0; i < 2; i++) {
-                    bool selected = (i == theme_idx);
-                    if (ImGui::Selectable(theme_names[i], selected)) {
-                        g_theme = (i == 1) ? EMU_THEME_DARK : EMU_THEME_LIGHT;
-                        emu_apply_theme(g_theme);
-                    }
-                    if (selected) ImGui::SetItemDefaultFocus();
-                }
-                ImGui::EndCombo();
-            }
-
-            ImGui::Separator();
-
             const char* speed_names[] = {"Adaptive", "Fixed", "Unlimited"};
             if (ImGui::BeginCombo("CPU speed", speed_names[g_cpu_speed_mode])) {
                 for (int i = 0; i < 3; i++) {
@@ -1565,6 +1576,10 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
         }
 
         if (ImGui::BeginMenu("HELP")) {
+            if (ImGui::MenuItem("Preferences...")) {
+                g_open_settings = true;
+            }
+            ImGui::Separator();
             if (ImGui::MenuItem("About")) {
                 g_open_about_popup = true;
             }
@@ -1671,6 +1686,69 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
+    }
+
+    // --- Settings window (HELP > Preferences...) ---
+    if (g_open_settings) {
+        ImGui::SetNextWindowSize(ImVec2(480, 0), ImGuiCond_FirstUseEver);
+        if (ImGui::Begin("Settings", &g_open_settings, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text("Language");
+            const char* language_names[] = { "English" };
+            ImGui::SetNextItemWidth(220.0f);
+            if (ImGui::BeginCombo("##language", language_names[0])) {
+                if (ImGui::Selectable(language_names[0], true)) {
+                    g_language = 0;
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::TextDisabled("More languages are planned (#24).");
+
+            ImGui::Separator();
+            ImGui::Text("Discord Rich Presence");
+            if (ImGui::Checkbox("Show what I'm playing in Discord", &g_discord_enabled)) {
+                discord_rpc_set_enabled(g_discord_enabled);
+            }
+            ImGui::TextDisabled("Status: %s", discord_rpc_status());
+            if (g_discord_enabled && !discord_rpc_is_available()) {
+                ImGui::TextDisabled("discord_partner_sdk.dll must be next to emulator.exe.");
+            }
+
+            ImGui::Separator();
+            ImGui::Text("Updates");
+            ImGui::BeginDisabled();
+            bool check_updates = g_check_updates;
+            ImGui::Checkbox("Check for updates on start", &check_updates);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::TextDisabled("(not implemented yet, #28)");
+
+            ImGui::Separator();
+            ImGui::Text("Appearance");
+            const char* theme_names[] = { "Light", "Dark (VS Code)" };
+            int theme_idx = (g_theme == EMU_THEME_DARK) ? 1 : 0;
+            ImGui::SetNextItemWidth(220.0f);
+            if (ImGui::BeginCombo("Theme", theme_names[theme_idx])) {
+                for (int i = 0; i < 2; i++) {
+                    bool selected = (i == theme_idx);
+                    if (ImGui::Selectable(theme_names[i], selected)) {
+                        g_theme = (i == 1) ? EMU_THEME_DARK : EMU_THEME_LIGHT;
+                        emu_apply_theme(g_theme);
+                    }
+                    if (selected) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+
+            ImGui::Separator();
+            if (ImGui::Button("Save settings", ImVec2(140, 0))) {
+                emulator_save_current_config(cpu);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Close", ImVec2(100, 0))) {
+                g_open_settings = false;
+            }
+        }
+        ImGui::End();
     }
 
     if (g_scale_mode) {
@@ -2057,6 +2135,7 @@ bool emulator_handle_events(Cpu* cpu) {
 }
 
 void emulator_shutdown() {
+    discord_rpc_shutdown();
     psg_audio_shutdown();
 
     if (g_logo_tex) {

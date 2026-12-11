@@ -30,6 +30,7 @@ C_SOURCES  += $(wildcard $(SRC_DIR_CPU)/*/*.c)
 CPU_GUI_CPP_SOURCES = $(wildcard $(SRC_DIR_CPU)/*/*.cpp)
 GUI_CPP_SOURCES = $(SRC_DIR_EMU)/gui_main.cpp \
                   $(SRC_DIR_EMU)/gui_emulator.cpp \
+                  $(SRC_DIR_EMU)/discord_rpc.cpp \
                   $(wildcard $(SRC_DIR_EMU)/imgui*.cpp) \
                   $(CPU_GUI_CPP_SOURCES)
 
@@ -40,6 +41,9 @@ CONSOLE_OBJECTS = $(BUILD_DIR)/console_main.o \
 
 SDL_DLL_SRC = $(DLL_DIR)/SDL2.dll
 SDL_DLL_DST = $(DIST_DIR)/SDL2.dll
+
+DISCORD_DLL_SRC = $(DLL_DIR)/discord_partner_sdk.dll
+DISCORD_DLL_DST = $(DIST_DIR)/discord_partner_sdk.dll
 
 WINDRES  = windres
 ICO_FILE = $(SRC_DIR)/assets/ico/logo.ico
@@ -125,7 +129,16 @@ $(SDL_DLL_DST): $(SDL_DLL_SRC) | $(DIST_DIR)
 	@copy /Y "$(subst /,\,$<)" "$(subst /,\,$(DIST_DIR))" >nul
 endif
 
-deploy_dlls: $(SDL_DLL_DST)
+ifeq ($(wildcard $(DISCORD_DLL_SRC)),)
+$(DISCORD_DLL_DST):
+	@echo [WARN] discord_partner_sdk.dll not found in $(DLL_DIR) - Discord RPC disabled
+else
+$(DISCORD_DLL_DST): $(DISCORD_DLL_SRC) | $(DIST_DIR)
+	@echo [DLL]  $(notdir $@)
+	@copy /Y "$(subst /,\,$<)" "$(subst /,\,$(DIST_DIR))" >nul
+endif
+
+deploy_dlls: $(SDL_DLL_DST) $(DISCORD_DLL_DST)
 
 deploy_bios:
 	@if exist "$(subst /,\,$(BIOS_SRC))" ( \

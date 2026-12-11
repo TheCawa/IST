@@ -29,6 +29,7 @@
 #include "videocard.h"
 #include "videocards.h"
 #include "pit.h"
+#include "discord_rpc.h"
 #include <windows.h>
 
 static std::string get_exe_dir() {
@@ -225,6 +226,11 @@ int main(int argc, char* argv[]) {
     }
     cpu.update_term_res = (vc && vc->update_term_res) ? vc->update_term_res : NULL;
 
+    // Discord Rich Presence (optional; silently dormant when not configured).
+    discord_rpc_init(IST_DISCORD_APP_ID, config.discord_rpc != 0);
+    discord_rpc_set_details(backend->description);
+    discord_rpc_set_state("Emulating IST hardware");
+
     std::cout << "=== Iprocessor Emulator Started ===\n";
     std::cout << "CPU: " << backend->description << "\n";
     std::cout << "Video card: " << vc->name << " - " << vc->description << "\n";
@@ -307,6 +313,8 @@ int main(int argc, char* argv[]) {
         if (!emulator_handle_events(&cpu)) {
             running = false;
         }
+
+        discord_rpc_tick();
 
         Uint32 now = SDL_GetTicks();
         Uint32 frame_elapsed = now - last_frame_time;

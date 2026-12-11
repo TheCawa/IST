@@ -113,12 +113,29 @@ emulator.exe --bios BIOS/i80148/CBIOS.bin --vc default-text
 | `bilinear` | `1` — сглаживание. |
 | `color_depth` | `4` или `8` бит на пиксель. |
 | `theme` | `0` — светлая тема, `1` — тёмная. |
+| `discord_rpc` | `1` — показывать активность в Discord (Rich Presence). |
+| `language` | Язык интерфейса: `0` — English (пока единственный). |
+| `check_updates` | `1` — проверять обновления при запуске (заготовка для #28). |
 | `speed_mode` | `0` — adaptive, `1` — fixed, `2` — unlimited. |
 | `fixed_steps` | Шагов за кадр в режиме fixed. |
 | `max_steps` | Предел шагов за кадр. |
 | `frame_budget_ms` | Бюджет времени кадра в миллисекундах. |
 | `disk_drive` | Номер выбранного привода. |
 | `psg_volume` | Громкость PSG в процентах, `0`…`100`. |
+
+### Discord Rich Presence
+
+Application ID приложения Discord уже встроен в эмулятор, поэтому Rich
+Presence работает без дополнительной настройки:
+
+```ini
+discord_rpc=1
+```
+
+Rich Presence не требует входа в аккаунт, но клиент Discord должен быть
+запущен. Если ID не задан, эмулятор просто не подключается к Discord.
+`discord_partner_sdk.dll` должен лежать рядом с `emulator.exe` (при сборке он
+копируется туда автоматически).
 
 Консольная версия `console_emu.exe` всегда работает в консоли. Параметр
 `--console` ей не нужен.

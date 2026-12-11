@@ -5,7 +5,7 @@
 #include "videocard.h"
 
 // Project version shown in the window title and in Help > About.
-#define IST_VERSION "1.0.0-dev.2"
+#define IST_VERSION "1.0.0-dev.3"
 
 // Initialize SDL2, Dear ImGui and the selected video card.
 bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const VideoCard* vc);
@@ -74,6 +74,9 @@ typedef struct EmulatorConfig {
     int   bilinear;                             // Bilinear texture filtering (smoothing)
     int   color_depth;                          // 4 = 16 colors, 8 = 256 colors
     int   theme;                                // EmuTheme: 0 = light, 1 = dark
+    int   discord_rpc;                          // 1 = Discord Rich Presence enabled
+    int   language;                             // UI language (0 = English, see issue #24)
+    int   check_updates;                        // Check for updates on start (see issue #28)
     int   speed_mode;                           // CpuSpeedMode
     int   fixed_steps;                          // CPU_SPEED_FIXED steps per frame
     int   max_steps;                            // Max steps per frame
