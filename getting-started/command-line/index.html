@@ -681,6 +681,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Файл emulator.cfg">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#discord-rich-presence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discord Rich Presence
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -2393,6 +2410,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Файл emulator.cfg">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#discord-rich-presence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discord Rich Presence
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -2593,6 +2627,18 @@ MMIO и окно VRAM. Эмулятор покажет окно ошибки.</p
 <td><code>0</code> — светлая тема, <code>1</code> — тёмная.</td>
 </tr>
 <tr>
+<td><code>discord_rpc</code></td>
+<td><code>1</code> — показывать активность в Discord (Rich Presence).</td>
+</tr>
+<tr>
+<td><code>language</code></td>
+<td>Язык интерфейса: <code>0</code> — English (пока единственный).</td>
+</tr>
+<tr>
+<td><code>check_updates</code></td>
+<td><code>1</code> — проверять обновления при запуске (заготовка для #28).</td>
+</tr>
+<tr>
 <td><code>speed_mode</code></td>
 <td><code>0</code> — adaptive, <code>1</code> — fixed, <code>2</code> — unlimited.</td>
 </tr>
@@ -2618,6 +2664,15 @@ MMIO и окно VRAM. Эмулятор покажет окно ошибки.</p
 </tr>
 </tbody>
 </table>
+<h3 id="discord-rich-presence">Discord Rich Presence<a class="headerlink" href="#discord-rich-presence" title="Permanent link">&para;</a></h3>
+<p>Application ID приложения Discord уже встроен в эмулятор, поэтому Rich
+Presence работает без дополнительной настройки:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="na">discord_rpc</span><span class="o">=</span><span class="s">1</span>
+</code></pre></div>
+<p>Rich Presence не требует входа в аккаунт, но клиент Discord должен быть
+запущен. Если ID не задан, эмулятор просто не подключается к Discord.
+<code>discord_partner_sdk.dll</code> должен лежать рядом с <code>emulator.exe</code> (при сборке он
+копируется туда автоматически).</p>
 <p>Консольная версия <code>console_emu.exe</code> всегда работает в консоли. Параметр
 <code>--console</code> ей не нужен.</p>
 
