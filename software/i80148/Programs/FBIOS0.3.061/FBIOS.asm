@@ -2038,7 +2038,7 @@ bm_boot:
 	LDI.dw IX, dsk_loading
 	CALL print
 
-	LDI.dw IX, 0x00060008
+	LDI.dw IX, 0x00060000
 	XOR A0, A0
 	COPY EX2, R0
 	LDI.dw EX3, 1
@@ -2058,7 +2058,7 @@ bm_cbios_delay:
 	JMP.GR bm_cbios_delay
 	LDI.b XL1, 0x01
 	STR.B XL1, [0x00020019]
-	JMA 0x00060000
+	JMA 0x00060008
 	
 chkdsk_presence:
 	LOD.dw EX2, [0x00020100]
