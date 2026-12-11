@@ -1048,11 +1048,19 @@ setup_wait_key:
 	LDI.dw A7, 0x00040000
 	CMP.b XL7, 0x64 ; Right arrow
 	JMP.EQ inc_cat_pointer
+	CMP.b XL7, 0x44 ; Right arrow
+	JMP.EQ inc_cat_pointer
 	CMP.b XL7, 0x61 ; Left arrow
+	JMP.EQ dec_cat_pointer
+	CMP.b XL7, 0x41 ; Left arrow
 	JMP.EQ dec_cat_pointer
 	CMP.b XL7, 0x77 ; Up arrow
 	JMP.EQ dec_row_ptr
+	CMP.b XL7, 0x57 ; Up arrow
+	JMP.EQ dec_row_ptr
 	CMP.b XL7, 0x73 ; Даун ебаный
+	JMP.EQ inc_row_ptr
+	CMP.b XL7, 0x53 ; Даун ебаный
 	JMP.EQ inc_row_ptr
 	CMP.b XL7, 0x0D
 	JMP.EQ enter_handler ; Handle enter
@@ -2030,7 +2038,7 @@ bm_boot:
 	LDI.dw IX, dsk_loading
 	CALL print
 
-	LDI.dw IX, 0x00060000
+	LDI.dw IX, 0x00060008
 	XOR A0, A0
 	COPY EX2, R0
 	LDI.dw EX3, 1
