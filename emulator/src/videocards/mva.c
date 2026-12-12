@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------
-//          default-mono.c - Monochrome text video card
+//          mva.c - Mono Video Array (MVA)
 //
 //  Copyright (C) 2026  TheCawa <vos80584@gmail.com>
 // ------------------------------------------------------------------------------
@@ -18,12 +18,14 @@
 // ------------------------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-// default_mono - Generic monochrome 80x25 text-mode video card
-// 8x8 font, green-phosphor-on-black palette.
+// MVA - Mono Video Array: 80x25 text only, green-phosphor palette.
+// Glyphs come from charmap1 in memory (CHARMAP_BASE).
 // Reads character/attribute cells from CPU memory at cpu->backend->vbuffer_base.
 // -----------------------------------------------------------------------------
 
 #include "videocard.h"
+#include "videocards.h"
+#include "charmap.h"
 #include "font8x16.h"
 #include "term_res.h"
 #include <string.h>
@@ -88,10 +90,20 @@ static void default_mono_update_term_res(Cpu* cpu) {
     cpu->term_res_x = DEFAULT_MONO_COLS;
     cpu->term_res_y = DEFAULT_MONO_ROWS;
     term_res_clamp_cursor(cpu);
+
+    // MVA always uses 8x16 glyphs from charmap1.
+    cpu->vc_char_res = 0x00080010u;
+    cpu->vc_charmap_base = CHARMAP1_ADDR;
+    cpu->vc_status = 0;
 }
 
 static void default_mono_reset(Cpu* cpu) {
     if (!cpu || !cpu->vram) return;
+
+    charmap_preload(cpu);
+    cpu->vc_char_res = 0x00080010u;
+    cpu->vc_charmap_base = CHARMAP1_ADDR;
+    cpu->vc_status = 0;
 
     uint32_t size = (uint32_t)(DEFAULT_MONO_COLS * DEFAULT_MONO_ROWS * 2);
     if (size > cpu->vram_size) size = (uint32_t)cpu->vram_size;
@@ -144,13 +156,13 @@ static void default_mono_update(Cpu* cpu) {
                 uint32_t tmp = fg; fg = bg; bg = tmp;
             }
 
-            const uint8_t* glyph = font8x16[ch];
+            uint32_t charmap = cpu->vc_charmap_base;
 
             int px0 = x * DEFAULT_MONO_FONT_W;
             int py0 = y * DEFAULT_MONO_FONT_H;
 
             for (int bit_y = 0; bit_y < DEFAULT_MONO_FONT_H; bit_y++) {
-                uint8_t row = glyph[bit_y];
+                uint8_t row = charmap_row(cpu, charmap, DEFAULT_MONO_FONT_H, ch, bit_y);
                 int py = py0 + bit_y;
 
                 for (int bit_x = 0; bit_x < DEFAULT_MONO_FONT_W; bit_x++) {
@@ -178,13 +190,14 @@ static int default_mono_get_display_height(void) {
     return DEFAULT_MONO_HEIGHT;
 }
 
-const VideoCard g_videocard_default_mono = {
-    .name        = "default-mono",
-    .description = "80x25 green-phosphor monochrome text mode",
+const VideoCard g_videocard_mva = {
+    .name        = "MVA",
+    .description = "Mono Video Array: 80x25 green-phosphor monochrome text mode",
     .init        = default_mono_init,
     .shutdown    = default_mono_shutdown,
     .reset       = default_mono_reset,
     .update_term_res = default_mono_update_term_res,
+    .set_color_depth = NULL,
     .update      = default_mono_update,
     .get_texture = default_mono_get_texture,
     .get_display_width  = default_mono_get_display_width,

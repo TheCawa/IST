@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------
-//          default-text.c - Text-only video card
+//          tva.c - Text Video Array (TVA)
 //
 //  Copyright (C) 2026  TheCawa <vos80584@gmail.com>
 // ------------------------------------------------------------------------------
@@ -18,12 +18,14 @@
 // ------------------------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-// default - Generic 80x25 text-mode video card
-// 8x8 font, 16-color VGA palette.
+// TVA - Text Video Array: 80x25 text only, 16-color VGA palette.
+// Glyphs come from charmap1 in memory (CHARMAP_BASE).
 // Reads character/attribute cells from CPU memory at cpu->backend->vbuffer_base.
 // -----------------------------------------------------------------------------
 
 #include "videocard.h"
+#include "videocards.h"
+#include "charmap.h"
 #include "font8x16.h"
 #include "term_res.h"
 #include <string.h>
@@ -78,10 +80,20 @@ static void default_text_update_term_res(Cpu* cpu) {
     cpu->term_res_x = DEFAULT_COLS;
     cpu->term_res_y = DEFAULT_ROWS;
     term_res_clamp_cursor(cpu);
+
+    // TVA always uses 8x16 glyphs from charmap1.
+    cpu->vc_char_res = 0x00080010u;
+    cpu->vc_charmap_base = CHARMAP1_ADDR;
+    cpu->vc_status = 0;
 }
 
 static void default_text_reset(Cpu* cpu) {
     if (!cpu || !cpu->vram) return;
+
+    charmap_preload(cpu);
+    cpu->vc_char_res = 0x00080010u;
+    cpu->vc_charmap_base = CHARMAP1_ADDR;
+    cpu->vc_status = 0;
 
     uint32_t size = (uint32_t)(DEFAULT_COLS * DEFAULT_ROWS * 2);
     if (size > cpu->vram_size) size = (uint32_t)cpu->vram_size;
@@ -133,13 +145,13 @@ static void default_text_update(Cpu* cpu) {
                 uint32_t tmp = fg; fg = bg; bg = tmp;
             }
 
-            const uint8_t* glyph = font8x16[ch];
+            uint32_t charmap = cpu->vc_charmap_base;
 
             int px0 = x * DEFAULT_FONT_W;
             int py0 = y * DEFAULT_FONT_H;
 
             for (int bit_y = 0; bit_y < DEFAULT_FONT_H; bit_y++) {
-                uint8_t row = glyph[bit_y];
+                uint8_t row = charmap_row(cpu, charmap, DEFAULT_FONT_H, ch, bit_y);
                 int py = py0 + bit_y;
 
                 for (int bit_x = 0; bit_x < DEFAULT_FONT_W; bit_x++) {
@@ -167,13 +179,14 @@ static int default_text_get_display_height(void) {
     return DEFAULT_HEIGHT;
 }
 
-const VideoCard g_videocard_default_text = {
-    .name        = "default-text",
-    .description = "80x25 16-color text mode",
+const VideoCard g_videocard_tva = {
+    .name        = "TVA",
+    .description = "Text Video Array: 80x25 16-color text mode",
     .init        = default_text_init,
     .shutdown    = default_text_shutdown,
     .reset       = default_text_reset,
     .update_term_res = default_text_update_term_res,
+    .set_color_depth = NULL,
     .update      = default_text_update,
     .get_texture = default_text_get_texture,
     .get_display_width  = default_text_get_display_width,

@@ -7,14 +7,6 @@
 //  it under the terms of the GNU General Public License as published by
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
-//
-//  This program is distributed in the hope that it will be useful,
-//  but WITHOUT ANY WARRANTY; without even the implied warranty of
-//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-//  GNU General Public License for more details.
-//
-//  You should have received a copy of the GNU General Public License
-//  along with this program. If not, see <https://gnu.org>.
 // ------------------------------------------------------------------------------
 
 #ifndef VIDEOCARDS_H
@@ -27,9 +19,10 @@ extern "C" {
 #endif
 
 // Built-in video cards.
-extern const VideoCard g_videocard_default;
-extern const VideoCard g_videocard_default_text;
-extern const VideoCard g_videocard_default_mono;
+extern const VideoCard g_videocard_cva;    // Color Video Array
+extern const VideoCard g_videocard_scva;   // Super Color Video Array
+extern const VideoCard g_videocard_tva;    // Text Video Array
+extern const VideoCard g_videocard_mva;    // Mono Video Array
 
 // Null-terminated array of all registered video cards.
 extern const VideoCard* const g_video_cards[];
@@ -42,6 +35,15 @@ const VideoCard* videocard_get_default(void);
 
 // Print a list of available video cards to stdout.
 void videocard_print_list(void);
+
+// True when the address belongs to a video card register.
+bool videocard_is_mmio(uint32_t addr);
+
+// Read a video card register. Returns the value masked to the access width.
+uint64_t videocard_read_mmio(Cpu* cpu, uint32_t addr, int mode);
+
+// Write a video card register. Read-only registers ignore the write.
+void videocard_write_mmio(Cpu* cpu, uint32_t addr, uint64_t val, int mode);
 
 #ifdef __cplusplus
 }

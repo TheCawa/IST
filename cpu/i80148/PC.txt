@@ -226,19 +226,38 @@ Disk status bits:
 	Bit 1 - ERROR
 
 Video cards (selectable via emulator GUI or --vc command line option):
-	"default"      - Combined text/graphics card, mode selected by VC_MODE
-	"default-text" - 80x25 16-color text mode only
-	"default-mono" - 80x25 green-phosphor monochrome text mode only
+	"CVA"  - Color Video Array: combined text/graphics card, mode selected by VC_MODE
+	"SCVA" - Super Color Video Array: CVA modes plus 256-color text and 65536-color graphics
+	"TVA"  - Text Video Array: 80x25 16-color text mode only
+	"MVA"  - Mono Video Array: 80x25 green-phosphor monochrome text mode only
 
-Video card "default" modes (selected by VC_MODE 0002001Ah):
-	00h - 80x25 text, 8x16 font, 16-color VGA palette (640x400)
+Old names "default", "default-text" and "default-mono" still work as aliases.
+
+Video card registers:
+	00020014h - CHARMAP_BASE: start of the character map (default 0001F000h)
+	0002001Ah - VC_MODE: current video mode
+	0002001Ch - cursor style (graphics modes)
+	0002001Dh - VIDEO_STATUS (read-only): bit 0 - mode in VC_MODE does not exist
+	0002001Eh - CHAR_RES (read-only): 0x00WWWWLLLL, W = glyph width, L = glyph height
+
+CVA modes (selected by VC_MODE 0002001Ah):
+	00h - 80x25 text, 8x16 glyphs, 16-color VGA palette (640x400)
 	01h - 320x200 256-color graphics (legacy Mode 13h-like)
-	10h - 40x30 text, 8x8 font, 16 colors (320x240)
-	11h - 80x60 text, 8x8 font, 16 colors (640x480)
-	12h - 80x30 text, 8x8 font stretched to 8x16, 16 colors (640x480)
+	10h - 40x30 text, 8x8 glyphs, 16 colors (320x240)
+	11h - 80x60 text, 8x8 glyphs, 16 colors (640x480)
+	12h - 80x30 text, 8x16 glyphs, 16 colors (640x480)
 	20h - 320x240 256-color graphics
 	21h - 640x480 256-color graphics
 	22h - 800x600 256-color graphics
+
+SCVA extra modes:
+	02h - 80x25 text, 8x16 glyphs, 256 colors (640x400)
+	13h - 100x40 text, 8x16 glyphs, 16 colors (800x640)
+	14h - 100x40 text, 8x16 glyphs, 256 colors (800x640)
+	15h - 80x60 text, 8x8 glyphs, 256 colors (640x480)
+	16h - 80x30 text, 8x16 glyphs, 256 colors (640x480)
+	23h - 800x600 65536-color graphics (RGB565)
+	24h - 1024x768 65536-color graphics (RGB565), needs 2M VRAM
 
 
 FPU operation codes (write to FPU_OP to execute):

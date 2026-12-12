@@ -203,6 +203,14 @@ int main(int argc, char* argv[]) {
     if (ram_size == 0) ram_size = backend->mem_size_default;
     size_t vram_size = vram_size_str ? cpu_parse_size(vram_size_str) : backend->vram_size_default;
     if (vram_size == 0) vram_size = backend->vram_size_default;
+    if ((uint64_t)ram_size > CPU_MAX_MEM_SIZE) {
+        std::cerr << "[ERROR] RAM limit is 4G\n";
+        return 1;
+    }
+    if ((uint64_t)vram_size > CPU_MAX_MEM_SIZE) {
+        std::cerr << "[ERROR] VRAM limit is 4G\n";
+        return 1;
+    }
 
     std::vector<uint8_t> memory(ram_size, 0);
     std::vector<uint8_t> vram(vram_size, 0);

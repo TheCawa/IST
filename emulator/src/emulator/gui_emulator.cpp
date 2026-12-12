@@ -40,12 +40,15 @@
 #include <vector>
 #include <windows.h>
 #include <commdlg.h>
+#include <SDL_syswm.h>
 
 // Display configuration: logical size of the screen panel in pixels.
 // The physical video-card texture size is controlled by VC_MODE (0x2001A),
 // while these values control the host window / panel size and zoom.
 static int g_display_width = 640;
 static int g_display_height = 400;
+static HWND    g_emu_hwnd = nullptr;
+static WNDPROC g_emu_old_wndproc = nullptr;
 
 // CPU frequency indicator state.
 static int g_steps_this_frame = 0;
@@ -170,6 +173,38 @@ static bool emu_logo_load_rgba(int id, std::vector<unsigned char>& rgba, int& w,
     return true;
 }
 
+static LRESULT CALLBACK emu_frameless_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_NCCALCSIZE:
+        if (wp) {
+            NCCALCSIZE_PARAMS* p = reinterpret_cast<NCCALCSIZE_PARAMS*>(lp);
+            if (IsZoomed(hwnd)) {
+                // При максимизации rect окна вылезает за work area на невидимую
+                // рамку — прижимаем клиент, чтобы верх заголовка не обрезало.
+                HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                MONITORINFO mi; mi.cbSize = sizeof(mi);
+                if (GetMonitorInfoA(mon, &mi)) p->rgrc[0] = mi.rcWork;
+            }
+            return 0; // клиент = всё окно (нативный caption/рамка скрыты)
+        }
+        break;
+    case WM_NCACTIVATE: return TRUE; // не перерисовывать нативную рамку при активации
+    case WM_NCPAINT:    return 0;    // нечего рисовать в non-client
+    }
+    return CallWindowProcA(g_emu_old_wndproc, hwnd, msg, wp, lp);
+}
+
+static void emu_install_frameless(SDL_Window* window) {
+    SDL_SysWMinfo wm;
+    SDL_VERSION(&wm.version);
+    if (!SDL_GetWindowWMInfo(window, &wm) || wm.subsystem != SDL_SYSWM_WINDOWS) return;
+    HWND hwnd = wm.info.win.window; // в SDL2 поле .window (в SDL3 было бы .hwnd)
+    g_emu_hwnd = hwnd;
+    g_emu_old_wndproc = (WNDPROC)SetWindowLongPtrA(hwnd, GWLP_WNDPROC, (LONG_PTR)emu_frameless_wndproc);
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
 // Upload the largest embedded icon (128x128 in logo.ico) as a texture.
 static void emu_logo_init(SDL_Renderer* renderer) {
     std::vector<unsigned char> best, pixels;
@@ -203,6 +238,10 @@ static ImVec4 emu_success_color() {
 static ImVec4 emu_error_color() {
     return (g_theme == EMU_THEME_DARK) ? ImVec4(1.00f, 0.42f, 0.42f, 1.0f)
                                        : ImVec4(0.80f, 0.10f, 0.10f, 1.0f);
+}
+
+static void emu_clamp_color_depth(const VideoCard* vc) {
+    if (vc != &g_videocard_scva && g_color_depth == 65536) g_color_depth = 256;
 }
 
 // Apply the selected theme to the current ImGui context. Can be called at
@@ -298,6 +337,7 @@ static std::vector<BiosEntry> g_bios_entries;
 // Input capture state: when true, keyboard/mouse events go to the emulated CPU.
 static bool g_input_captured = false;
 static bool g_scale_mode = false;
+static void emu_set_scale_mode(bool on);
 
 // Native Windows file-open dialog
 static bool open_file_dialog(char* out_path, size_t max_len, const char* filter, const char* title) {
@@ -557,7 +597,9 @@ void emulator_apply_config(const EmulatorConfig* cfg) {
     g_display_4_3 = (cfg->aspect_43 != 0);
     g_bilinear = (cfg->bilinear != 0);
 
-    g_color_depth = (cfg->color_depth == 4) ? 4 : 8;
+    if (cfg->color_depth == 4) g_color_depth = 16;
+    else if (cfg->color_depth == 16) g_color_depth = 65536;
+    else g_color_depth = 256;
     g_theme = (cfg->theme == EMU_THEME_DARK) ? EMU_THEME_DARK : EMU_THEME_LIGHT;
 
     g_discord_enabled = (cfg->discord_rpc != 0);
@@ -605,7 +647,7 @@ void emulator_capture_config(EmulatorConfig* cfg, const Cpu* cpu) {
     cfg->display_scale = g_display_scale;
     cfg->aspect_43 = g_display_4_3 ? 1 : 0;
     cfg->bilinear = g_bilinear ? 1 : 0;
-    cfg->color_depth = g_color_depth;
+    cfg->color_depth = (g_color_depth == 16) ? 4 : (g_color_depth == 65536 ? 16 : 8);
     cfg->theme = g_theme;
     cfg->discord_rpc = g_discord_enabled ? 1 : 0;
     cfg->language = g_language;
@@ -680,7 +722,7 @@ static bool emulator_handle_host_hotkeys(Cpu* cpu, SDL_Event* e) {
         }
 
         if (e->key.keysym.scancode == SDL_SCANCODE_F) {
-            g_scale_mode = !g_scale_mode;
+            emu_set_scale_mode(!g_scale_mode);
             return true;
         }
     }
@@ -694,6 +736,9 @@ static void emulator_reset_cpu(Cpu* cpu, std::vector<uint8_t>& memory, std::vect
                    : (cpu->backend ? cpu->backend->mem_size_default / 1024 : 16 * 1024);
     size_t vram_kb = g_desired_vram_kb ? g_desired_vram_kb
                     : (cpu->backend ? cpu->backend->vram_size_default / 1024 : 512);
+    const size_t max_kb = CPU_MAX_MEM_SIZE / 1024;  // 4 GB limit
+    if (ram_kb > max_kb) ram_kb = max_kb;
+    if (vram_kb > max_kb) vram_kb = max_kb;
     size_t ram_bytes = ram_kb * 1024;
     size_t vram_bytes = vram_kb * 1024;
 
@@ -737,6 +782,9 @@ int  emulator_get_max_steps(void) { return g_cpu_max_steps; }
 int  emulator_get_frame_budget_ms(void) { return g_cpu_budget_ms; }
 
 void emulator_set_desired_ram_vram(size_t ram_kb, size_t vram_kb) {
+    const size_t max_kb = CPU_MAX_MEM_SIZE / 1024;  // 4 GB limit
+    if (ram_kb > max_kb) ram_kb = max_kb;
+    if (vram_kb > max_kb) vram_kb = max_kb;
     g_desired_ram_kb = ram_kb;
     g_desired_vram_kb = vram_kb;
 }
@@ -752,18 +800,30 @@ void emulator_report_steps(int steps) {
     }
 }
 
+// Defined with the custom window chrome below.
+static SDL_HitTestResult SDLCALL emu_window_hit_test(SDL_Window* win,
+                                                     const SDL_Point* area,
+                                                     void* data);
+
 bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const VideoCard* vc) {
     if (!vc) vc = videocard_get_default();
     g_vc = vc;
-
+    SDL_SetHint("SDL_BORDERLESS_WINDOWED_STYLE", "1");
+    SDL_SetHint("SDL_BORDERLESS_RESIZABLE_STYLE", "1");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_AUDIO) < 0) return false;
 
     psg_audio_init();
 
+    // Borderless window: the title bar is drawn by the emulator (issue #26).
     g_window = SDL_CreateWindow("IST Emulator",
                                 SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                1150, 680, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+                                1150, 680,
+                                SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE |
+                                SDL_WINDOW_BORDERLESS);
     if (!g_window) return false;
+    SDL_SetWindowMinimumSize(g_window, 800, 500);
+    SDL_SetWindowHitTest(g_window, emu_window_hit_test, nullptr);
+    emu_install_frameless(g_window);
 
     SDL_Renderer* renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!renderer) return false;
@@ -775,6 +835,8 @@ bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const V
         SDL_Quit();
         return false;
     }
+    emu_clamp_color_depth(g_vc);
+    if (g_vc->set_color_depth) g_vc->set_color_depth(g_color_depth);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -784,6 +846,7 @@ bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const V
     ImGui_ImplSDLRenderer2_Init(renderer);
 
     emu_logo_init(renderer);
+    SDL_ShowWindow(g_window);
 
     *out_window = g_window;
     *out_renderer = renderer;
@@ -804,9 +867,21 @@ bool emulator_switch_cpu(Cpu* cpu, const CpuBackend* new_backend, std::vector<ui
 
     size_t ram_kb = g_desired_ram_kb ? g_desired_ram_kb : (new_backend->mem_size_default / 1024);
     size_t vram_kb = g_desired_vram_kb ? g_desired_vram_kb : (new_backend->vram_size_default / 1024);
+    const size_t max_kb = CPU_MAX_MEM_SIZE / 1024;  // 4 GB limit
+    if (ram_kb > max_kb) ram_kb = max_kb;
+    if (vram_kb > max_kb) vram_kb = max_kb;
     memory.assign(ram_kb * 1024, 0);
     vram.assign(vram_kb * 1024, 0);
+
+    // cpu_init() clears the whole Cpu struct, so free the heap state that the
+    // timer and the old backend own. pit_data would otherwise leak and the
+    // timer would stop after a CPU switch.
+    pit_shutdown(cpu);
+    free(cpu->backend_data);
+    cpu->backend_data = nullptr;
+
     cpu_init(cpu, new_backend, memory.data(), memory.size(), vram.data(), vram.size());
+    pit_init(cpu);
     g_current_backend = new_backend;
     discord_rpc_set_details(new_backend->description);
 
@@ -828,10 +903,12 @@ bool emulator_switch_vc(Cpu* cpu, const VideoCard* new_vc, SDL_Renderer* rendere
     if (!new_vc || !renderer) return false;
     if (g_vc) g_vc->shutdown();
     g_vc = new_vc;
+    emu_clamp_color_depth(g_vc);
     if (g_vc->init(renderer) != 0) {
         g_vc = nullptr;
         return false;
     }
+    if (g_vc->set_color_depth) g_vc->set_color_depth(g_color_depth);
     cpu->screen_dirty = true;
     cpu->update_term_res = (g_vc && g_vc->update_term_res) ? g_vc->update_term_res : NULL;
     if (g_window) {
@@ -1296,6 +1373,261 @@ static void render_bios_tab(Cpu* cpu, std::vector<uint8_t>& memory,
     }
 }
 
+// -----------------------------------------------------------------------------
+//  Custom window title bar (issue #26)
+//
+//  The native Windows title bar is removed (SDL_WINDOW_BORDERLESS) and drawn
+//  with Dear ImGui instead, so its color follows the selected theme.
+// -----------------------------------------------------------------------------
+static const float EMU_TITLEBAR_HEIGHT = 32.0f;
+
+static bool emu_window_is_maximized() {
+    return g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_MAXIMIZED) != 0;
+}
+
+static void emu_window_minimize() {
+    if (g_window) SDL_MinimizeWindow(g_window);
+}
+
+static bool g_scale_maximized_by_us = false;
+static void emu_set_scale_mode(bool on) {
+    if (on == g_scale_mode) return;
+    g_scale_mode = on;
+    if (!g_window) return;
+    if (SDL_SetWindowFullscreen(g_window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) != 0) {
+        fprintf(stderr, "[WARN] Fullscreen toggle failed: %s\n", SDL_GetError());
+    }
+}
+
+static void emu_window_toggle_maximize() {
+    if (!g_window) return;
+    if (emu_window_is_maximized()) SDL_RestoreWindow(g_window);
+    else SDL_MaximizeWindow(g_window);
+}
+
+static void emu_window_close() {
+    SDL_Event e;
+    SDL_zero(e);
+    e.type = SDL_QUIT;
+    SDL_PushEvent(&e);
+}
+
+// Move a borderless window with the mouse. The drag uses the global mouse
+// position and a fixed offset, not per-frame mouse deltas: mouse deltas are
+// relative to the moving window and made it shake.
+static bool g_window_dragging = false;
+static bool g_drag_armed = false;
+static bool g_drag_lock  = false;
+static int  g_drag_offset_x = 0;
+static int  g_drag_offset_y = 0;
+
+static void emu_window_drag_begin(void) {
+    if (!g_window) return;
+
+    int mx = 0, my = 0;
+    SDL_GetGlobalMouseState(&mx, &my);
+
+    // A drag on a maximized window first restores it and keeps the title bar
+    // under the cursor (like Windows does).
+    if (emu_window_is_maximized()) {
+        int w = 0, h = 0;
+        SDL_GetWindowSize(g_window, &w, &h);
+        SDL_RestoreWindow(g_window);
+        SDL_SetWindowPosition(g_window, mx - w / 2, my - (int)(EMU_TITLEBAR_HEIGHT * 0.5f));
+    }
+
+    int wx = 0, wy = 0;
+    SDL_GetWindowPosition(g_window, &wx, &wy);
+
+    // If the window is still clamped to the screen, keep the cursor inside
+    // the title bar so the window does not jump on the first move.
+    int offset_x = mx - wx;
+    int offset_y = my - wy;
+    if (offset_x < 0 || offset_x > 10000) offset_x = 100;
+    if (offset_y < 0 || offset_y > (int)EMU_TITLEBAR_HEIGHT) offset_y = (int)(EMU_TITLEBAR_HEIGHT * 0.5f);
+
+    g_drag_offset_x = offset_x;
+    g_drag_offset_y = offset_y;
+    g_window_dragging = true;
+}
+
+static void emu_window_drag_update(void) {
+    if (!g_window || !g_window_dragging) return;
+
+    int mx = 0, my = 0;
+    SDL_GetGlobalMouseState(&mx, &my);
+
+    int wx = 0, wy = 0;
+    SDL_GetWindowPosition(g_window, &wx, &wy);
+    int nx = mx - g_drag_offset_x;
+    int ny = my - g_drag_offset_y;
+    if (nx != wx || ny != wy) {
+        SDL_SetWindowPosition(g_window, nx, ny);
+    }
+}
+
+// Resize the borderless window from its edges (SDL forwards this to WM_NCHITTEST).
+static SDL_HitTestResult SDLCALL emu_window_hit_test(SDL_Window* win,
+                                                     const SDL_Point* area,
+                                                     void* data) {
+    (void)data;
+    if (!win || !area) return SDL_HITTEST_NORMAL;
+
+    Uint32 flags = SDL_GetWindowFlags(win);
+    if (flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN))
+        return SDL_HITTEST_NORMAL;
+
+    int w = 0, h = 0;
+    SDL_GetWindowSize(win, &w, &h);
+    const int border = 5;
+    bool left = area->x < border;
+    bool right = area->x >= w - border;
+    bool top = area->y < border;
+    bool bottom = area->y >= h - border;
+
+    if (top && left) return SDL_HITTEST_RESIZE_TOPLEFT;
+    if (top && right) return SDL_HITTEST_RESIZE_TOPRIGHT;
+    if (bottom && left) return SDL_HITTEST_RESIZE_BOTTOMLEFT;
+    if (bottom && right) return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+    if (left) return SDL_HITTEST_RESIZE_LEFT;
+    if (right) return SDL_HITTEST_RESIZE_RIGHT;
+    if (top) return SDL_HITTEST_RESIZE_TOP;
+    if (bottom) return SDL_HITTEST_RESIZE_BOTTOM;
+    return SDL_HITTEST_NORMAL;
+}
+
+static ImVec4 emu_titlebar_bg() {
+    return (g_theme == EMU_THEME_DARK) ? ImVec4(0.137f, 0.137f, 0.141f, 1.0f)
+                                       : ImVec4(0.902f, 0.902f, 0.902f, 1.0f);
+}
+
+static ImU32 emu_titlebar_text_color() {
+    return ImGui::GetColorU32((g_theme == EMU_THEME_DARK)
+                                  ? ImVec4(0.80f, 0.80f, 0.80f, 1.0f)
+                                  : ImVec4(0.12f, 0.12f, 0.12f, 1.0f));
+}
+
+static ImU32 emu_titlebar_hover_color() {
+    return (g_theme == EMU_THEME_DARK) ? IM_COL32(255, 255, 255, 28)
+                                       : IM_COL32(0, 0, 0, 28);
+}
+
+// kind: 0 = minimize, 1 = maximize, 2 = close, 3 = restore.
+static bool emu_titlebar_button(const char* id, float x, float w, float h, int kind) {
+    ImGui::SetCursorPos(ImVec2(x, 0.0f));
+    bool pressed = ImGui::InvisibleButton(id, ImVec2(w, h));
+    bool hovered = ImGui::IsItemHovered();
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImVec2 p0 = ImGui::GetItemRectMin();
+    ImVec2 p1 = ImGui::GetItemRectMax();
+    bool close = (kind == 2);
+
+    if (hovered) {
+        dl->AddRectFilled(p0, p1, close ? IM_COL32(232, 17, 35, 255)
+                                        : emu_titlebar_hover_color());
+    }
+
+    ImU32 fg = (close && hovered) ? IM_COL32(255, 255, 255, 255)
+                                  : emu_titlebar_text_color();
+    float cx = (p0.x + p1.x) * 0.5f;
+    float cy = (p0.y + p1.y) * 0.5f;
+    const float s = 5.0f;
+
+    if (kind == 0) {
+        dl->AddLine(ImVec2(cx - s, cy), ImVec2(cx + s, cy), fg, 1.0f);
+    } else if (kind == 1) {
+        dl->AddRect(ImVec2(cx - s, cy - s), ImVec2(cx + s, cy + s), fg, 0.0f, 0, 1.0f);
+    } else if (kind == 3) {
+        dl->AddRect(ImVec2(cx - s, cy - s + 2.0f), ImVec2(cx + s - 2.0f, cy + s),
+                    fg, 0.0f, 0, 1.0f);
+        dl->AddRect(ImVec2(cx - s + 2.0f, cy - s), ImVec2(cx + s, cy + s - 2.0f),
+                    fg, 0.0f, 0, 1.0f);
+    } else {
+        dl->AddLine(ImVec2(cx - s, cy - s), ImVec2(cx + s, cy + s), fg, 1.0f);
+        dl->AddLine(ImVec2(cx - s, cy + s), ImVec2(cx + s, cy - s), fg, 1.0f);
+    }
+    return pressed;
+}
+
+static void emu_render_titlebar(void) {
+    if (!g_window) return;
+    ImGuiIO& io = ImGui::GetIO();
+    const float bar_h = EMU_TITLEBAR_HEIGHT;
+    const float btn_w = 46.0f;
+
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, bar_h));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, emu_titlebar_bg());
+    ImGui::Begin("##ISTTitleBar", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus |
+                 ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+
+    // Drag area (the window buttons are drawn on top of it).
+    const float drag_w = (io.DisplaySize.x - btn_w * 3.0f > 0.0f)
+                             ? (io.DisplaySize.x - btn_w * 3.0f) : 0.0f;
+    ImGui::InvisibleButton("##titlebar_drag", ImVec2(drag_w, bar_h));
+    const bool bar_hovered = ImGui::IsItemHovered();
+    const bool bar_active  = ImGui::IsItemActive();
+
+    if (bar_hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+        emu_window_toggle_maximize();
+        g_window_dragging = false;
+        g_drag_armed = false;
+        g_drag_lock = true;
+    }
+
+    if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        g_window_dragging = false;
+        g_drag_armed = false;
+        g_drag_lock = false;
+    } else {
+        if (bar_active && !g_drag_lock && !g_drag_armed && !g_window_dragging)
+            g_drag_armed = true;
+
+        if (g_drag_armed && !g_window_dragging &&
+            ImGui::IsMouseDragging(ImGuiMouseButton_Left, 4.0f)) {
+            emu_window_drag_begin();
+            g_drag_armed = false;
+        }
+        if (g_window_dragging) emu_window_drag_update();
+    }
+
+    // Logo and title text.
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    float x = 10.0f;
+    if (g_logo_tex) {
+        dl->AddImage((ImTextureID)(intptr_t)g_logo_tex, ImVec2(x, 8.0f), ImVec2(x + 16.0f, 24.0f));
+        x += 22.0f;
+    }
+    char title[256];
+    snprintf(title, sizeof(title), "IST Emulator - %s - %s",
+             g_current_backend ? g_current_backend->name : "CPU",
+             g_vc ? g_vc->name : "no-vc");
+    dl->AddText(ImVec2(x, (bar_h - ImGui::GetFontSize()) * 0.5f),
+                emu_titlebar_text_color(), title);
+
+    // Window buttons.
+    float bx = io.DisplaySize.x - btn_w * 3.0f;
+    if (emu_titlebar_button("##win_min", bx, btn_w, bar_h, 0)) emu_window_minimize();
+    if (emu_titlebar_button("##win_max", bx + btn_w, btn_w, bar_h,
+                            emu_window_is_maximized() ? 3 : 1))
+        emu_window_toggle_maximize();
+    if (emu_titlebar_button("##win_close", bx + btn_w * 2.0f, btn_w, bar_h, 2)) emu_window_close();
+
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+}
+
+// Height of the custom title bar plus the menu bar.
+static float emu_chrome_height() {
+    return EMU_TITLEBAR_HEIGHT + ImGui::GetFrameHeight();
+}
+
 // Fit the emulated screen into a box. With the 4:3 option enabled the image is
 // letterboxed/pillarboxed to a 4:3 rectangle (like 86Box's "Force 4:3 aspect
 // ratio"), so non-square modes such as 320x200 or 640x400 look correct.
@@ -1343,7 +1675,58 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
 
-    if (ImGui::BeginMainMenuBar()) {
+    if (g_scale_mode) {
+        ImGuiIO& io = ImGui::GetIO();
+        ImGui::SetNextWindowPos(ImVec2(0, 0));
+        ImGui::SetNextWindowSize(io.DisplaySize);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 1));
+        ImGui::Begin("ScaleWindow", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+
+        if (screen_tex) {
+            ImVec2 area = ImGui::GetContentRegionAvail();
+            ImVec2 image_size = emu_screen_size(area.x, area.y);
+            if (image_size.x > 0.0f && image_size.y > 0.0f) {
+                ImVec2 pos = ImGui::GetCursorPos();
+                ImGui::SetCursorPos(ImVec2(pos.x + (area.x - image_size.x) * 0.5f,
+                                           pos.y + (area.y - image_size.y) * 0.5f));
+                ImGui::Image((ImTextureID)(intptr_t)screen_tex, image_size);
+                if (!g_input_captured && ImGui::IsItemHovered() && ImGui::IsMouseClicked(0))
+                    emulator_capture_input();
+            }
+        }
+
+        ImGui::End();
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(2);
+
+        ImGui::Render();
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
+        SDL_RenderPresent(renderer);
+        return;
+    }
+
+    emu_render_titlebar();
+
+    // Custom menu bar, placed below the title bar (issue #26).
+    ImGui::SetNextWindowPos(ImVec2(0.0f, EMU_TITLEBAR_HEIGHT));
+    ImGui::SetNextWindowSize(ImVec2(ImGui::GetIO().DisplaySize.x, ImGui::GetFrameHeight()));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::Begin("##MenuBarWindow", nullptr,
+                 ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDecoration |
+                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                 ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollbar |
+                 ImGuiWindowFlags_NoScrollWithMouse);
+    // Restore the padding before the menus: popups read the style when they are
+    // submitted, and zero padding made them look clipped.
+    ImGui::PopStyleVar();
+    if (ImGui::BeginMenuBar()) {
         if (ImGui::BeginMenu("FILE")) {
             if (ImGui::MenuItem("Open ROM...")) {
                 if (open_file_dialog(g_rom_path, sizeof(g_rom_path),
@@ -1457,19 +1840,41 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             }
 
             // RAM / VRAM size editors. Sizes are applied on Reset CPU.
+            // The same 4 GB limit as on the command line applies here.
+            const int max_mem_kb = (int)(CPU_MAX_MEM_SIZE / 1024);
+            static bool ram_limit_warned = false;
+            static bool vram_limit_warned = false;
             int ram_kb_editor = (int)(g_desired_ram_kb ? g_desired_ram_kb : (cpu->backend ? cpu->backend->mem_size_default / 1024 : 16 * 1024));
             int vram_kb_editor = (int)(g_desired_vram_kb ? g_desired_vram_kb : (cpu->backend ? cpu->backend->vram_size_default / 1024 : 512));
             ImGui::SetNextItemWidth(120.0f);
             if (ImGui::InputInt("RAM (KB)", &ram_kb_editor, 64, 1024)) {
                 if (ram_kb_editor < 64) ram_kb_editor = 64;
+                if (ram_kb_editor > max_mem_kb) {
+                    ram_kb_editor = max_mem_kb;
+                    if (!ram_limit_warned) {
+                        ram_limit_warned = true;
+                        emulator_show_error("RAM limit is 4 GB (%d KB).", max_mem_kb);
+                    }
+                } else if (ram_kb_editor < max_mem_kb) {
+                    ram_limit_warned = false;
+                }
                 g_desired_ram_kb = (size_t)ram_kb_editor;
             }
             ImGui::SetNextItemWidth(120.0f);
             if (ImGui::InputInt("VRAM (KB)", &vram_kb_editor, 64, 1024)) {
                 if (vram_kb_editor < 64) vram_kb_editor = 64;
+                if (vram_kb_editor > max_mem_kb) {
+                    vram_kb_editor = max_mem_kb;
+                    if (!vram_limit_warned) {
+                        vram_limit_warned = true;
+                        emulator_show_error("VRAM limit is 4 GB (%d KB).", max_mem_kb);
+                    }
+                } else if (vram_kb_editor < max_mem_kb) {
+                    vram_limit_warned = false;
+                }
                 g_desired_vram_kb = (size_t)vram_kb_editor;
             }
-            ImGui::TextDisabled("Applied on Reset CPU");
+            ImGui::TextDisabled("Applied on Reset CPU. Limit: 4 GB.");
 
             ImGui::Separator();
 
@@ -1553,24 +1958,38 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 ImGui::EndCombo();
             }
 
-            const char* depth_names[] = { "16 colors", "256 colors (VGA)" };
-            int depth_idx = (g_color_depth == 8) ? 1 : 0;
+            // 65536 colors (16 bpp, RGB565) are available on the SCVA only.
+            const char* depth_names[] = { "16 colors (4 bpp)",
+                                          "256 colors (8 bpp)",
+                                          "65536 colors (16 bpp, RGB565)" };
+            const int depth_values[] = { 16, 256, 65536 };
+            const bool scva = (g_vc == &g_videocard_scva);
+            const int depth_count = scva ? 3 : 2;
+            int depth_idx = (g_color_depth == 16) ? 0
+                          : (g_color_depth == 65536 ? 2 : 1);
+            if (depth_idx >= depth_count) depth_idx = depth_count - 1;
             if (ImGui::BeginCombo("Color depth", depth_names[depth_idx])) {
-                for (int i = 0; i < 2; i++) {
+                for (int i = 0; i < depth_count; i++) {
                     bool selected = (i == depth_idx);
                     if (ImGui::Selectable(depth_names[i], selected)) {
-                        g_color_depth = (i == 1) ? 8 : 4;
+                        g_color_depth = depth_values[i];
+                        if (g_vc && g_vc->set_color_depth) {
+                            g_vc->set_color_depth(g_color_depth);
+                        }
                     }
                     if (selected) ImGui::SetItemDefaultFocus();
                 }
                 ImGui::EndCombo();
             }
+            ImGui::TextDisabled("The mode set by the program decides the real depth.");
 
             ImGui::Separator();
 
             ImGui::Checkbox("4:3 aspect ratio", &g_display_4_3);
             ImGui::Checkbox("Bilinear filtering", &g_bilinear);
-            ImGui::Checkbox("Stretch to window (Ctrl+Alt+F)", &g_scale_mode);
+            bool stretch = g_scale_mode;
+            if (ImGui::Checkbox("Fullscreen (Ctrl+Alt+F)", &stretch))
+                emu_set_scale_mode(stretch);
 
             ImGui::EndMenu();
         }
@@ -1586,8 +2005,9 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             ImGui::EndMenu();
         }
 
-        ImGui::EndMainMenuBar();
+        ImGui::EndMenuBar();
     }
+    ImGui::End();
 
     // --- About modal (HELP > About) ---
     if (g_open_about_popup) {
@@ -1751,60 +2171,8 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
         ImGui::End();
     }
 
-    if (g_scale_mode) {
-        ImGui::SetNextWindowPos(ImVec2(0, ImGui::GetFrameHeight()));
-        ImGui::SetNextWindowSize(ImVec2(
-            ImGui::GetIO().DisplaySize.x,
-            ImGui::GetIO().DisplaySize.y - ImGui::GetFrameHeight()
-        ));
-
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-
-        ImGui::Begin(
-            "ScaleWindow",
-            nullptr,
-            ImGuiWindowFlags_NoDecoration |
-            ImGuiWindowFlags_NoMove |
-            ImGuiWindowFlags_NoBringToFrontOnFocus
-        );
-
-        if (screen_tex) {
-            ImVec2 area = ImGui::GetContentRegionAvail();
-            ImVec2 image_size = emu_screen_size(area.x, area.y);
-
-            if (image_size.x > 0.0f && image_size.y > 0.0f) {
-                // Center the image; with 4:3 enabled this leaves black bars
-                // instead of stretching the picture.
-                ImVec2 pos = ImGui::GetCursorPos();
-                ImGui::SetCursorPos(ImVec2(pos.x + (area.x - image_size.x) * 0.5f,
-                                           pos.y + (area.y - image_size.y) * 0.5f));
-                ImGui::Image((void*)(intptr_t)screen_tex, image_size);
-
-                if (!g_input_captured &&
-                    ImGui::IsItemHovered() &&
-                    ImGui::IsMouseClicked(0)) {
-                    emulator_capture_input();
-                }
-            }
-        } else {
-            ImGui::Text("No video card initialized.");
-        }
-
-        ImGui::End();
-        ImGui::PopStyleVar();
-
-        ImGui::Render();
-
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderClear(renderer);
-        ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
-        SDL_RenderPresent(renderer);
-
-        return;
-    }
-
-    ImGui::SetNextWindowPos(ImVec2(0, ImGui::GetFrameHeight()));
-    ImGui::SetNextWindowSize(ImVec2(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y - ImGui::GetFrameHeight()));
+    ImGui::SetNextWindowPos(ImVec2(0, emu_chrome_height()));
+    ImGui::SetNextWindowSize(ImVec2(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y - emu_chrome_height()));
 
     ImGui::Begin("MasterWindow", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus);
 
@@ -2024,9 +2392,10 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
     ImGui::End();
 
     ImGui::Render();
-    SDL_SetRenderDrawColor(renderer, 200, 255, 0, 255);
+    const ImVec4 bg = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
+    SDL_SetRenderDrawColor(renderer,
+        (Uint8)(bg.x * 255.0f), (Uint8)(bg.y * 255.0f), (Uint8)(bg.z * 255.0f), 255);
     SDL_RenderClear(renderer);
-
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
     SDL_RenderPresent(renderer);
 }
@@ -2147,9 +2516,10 @@ void emulator_shutdown() {
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
 
-    if (g_vc) {
-        g_vc->shutdown();
-        g_vc = nullptr;
+    if (g_emu_hwnd && g_emu_old_wndproc) {
+        SetWindowLongPtrA(g_emu_hwnd, GWLP_WNDPROC, (LONG_PTR)g_emu_old_wndproc);
+        g_emu_hwnd = nullptr;
+        g_emu_old_wndproc = nullptr;
     }
     SDL_Quit();
 }

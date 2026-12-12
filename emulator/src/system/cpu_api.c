@@ -81,6 +81,10 @@ void cpu_init(Cpu* cpu, const CpuBackend* backend, uint8_t* mem, size_t mem_size
     cpu->vram = vram;
     cpu->vram_size = vram_size;
     cpu->backend = backend;
+    // Default video card registers: 8x16 glyphs from charmap1.
+    cpu->vc_charmap_base = 0x0001F000u;
+    cpu->vc_char_res = 0x00080010u;
+    cpu->vc_status = 0;
     if (backend && backend->state_size > 0) {
         cpu->backend_data = calloc(1, backend->state_size);
     }

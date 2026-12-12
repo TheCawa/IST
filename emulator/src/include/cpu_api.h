@@ -172,6 +172,11 @@ struct Cpu {
     // Hardware RNG state.
     uint32_t rng_state;
 
+    // Video card registers (MMIO, see docs/architecture/io-ports.md).
+    uint32_t vc_charmap_base;   // CHARMAP_BASE (0x00020014)
+    uint32_t vc_char_res;       // CHAR_RES (0x0002001E), read-only
+    uint8_t  vc_status;         // VIDEO_STATUS (0x0002001D), read-only
+
     // Optional video-card callback: update term_res_x/y from the current VC_MODE.
     void (*update_term_res)(Cpu* cpu);
 
@@ -195,6 +200,14 @@ void cpu_reset(Cpu* cpu);
 
 // Parse human-readable size string like "16M", "512K", "1G".
 size_t cpu_parse_size(const char* s);
+
+// Hard limit for RAM and VRAM: 4 GB. A larger size is rejected.
+#define CPU_MAX_MEM_SIZE (4ULL * 1024ULL * 1024ULL * 1024ULL)
+
+// Video card registers shared by every card (MMIO, 0x00020000 bank).
+#define VC_CHARMAP_BASE_ADDR 0x00020014u  // R/W, CHARMAP_BASE
+#define VC_STATUS_ADDR       0x0002001Du  // R,   VIDEO_STATUS
+#define VC_CHAR_RES_ADDR     0x0002001Eu  // R,   CHAR_RES
 int  cpu_step(Cpu* cpu);
 int  cpu_load_file(Cpu* cpu, const char* filename, uint32_t load_addr);
 

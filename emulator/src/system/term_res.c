@@ -55,8 +55,22 @@ void term_res_update(Cpu* cpu) {
             cpu->term_res_y = 60;
             break;
         case 0x12:
+        case 0x16:
             cpu->term_res_x = 80;
             cpu->term_res_y = 30;
+            break;
+        case 0x02:
+            cpu->term_res_x = 80;
+            cpu->term_res_y = 25;
+            break;
+        case 0x13:
+        case 0x14:
+            cpu->term_res_x = 100;
+            cpu->term_res_y = 40;
+            break;
+        case 0x15:
+            cpu->term_res_x = 80;
+            cpu->term_res_y = 60;
             break;
         case 0x20:
             cpu->term_res_x = 320;
@@ -69,6 +83,14 @@ void term_res_update(Cpu* cpu) {
         case 0x22:
             cpu->term_res_x = 800;
             cpu->term_res_y = 600;
+            break;
+        case 0x23:
+            cpu->term_res_x = 800;
+            cpu->term_res_y = 600;
+            break;
+        case 0x24:
+            cpu->term_res_x = 1024;
+            cpu->term_res_y = 768;
             break;
         case 0x00:
         default:

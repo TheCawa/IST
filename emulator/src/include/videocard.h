@@ -33,6 +33,9 @@ extern "C" {
 // and renders into the texture. The emulator only calls init/update/shutdown
 // and blits the resulting texture.
 
+// VIDEO_STATUS bit 0: the mode in VC_MODE does not exist on this card.
+#define VIDEO_STATUS_MODE_INVALID 0x01
+
 typedef struct VideoCard {
     const char* name;        // Short identifier, e.g. "default"
     const char* description; // Human readable description
@@ -50,6 +53,10 @@ typedef struct VideoCard {
     // Synchronously update cpu->term_res_x/y from the current VC_MODE.
     // Optional: may be NULL.
     void (*update_term_res)(Cpu* cpu);
+
+    // Host color-depth preference: 16, 256 or 65536 colors; 0 = mode default.
+    // Optional: may be NULL.
+    void (*set_color_depth)(int colors);
 
     // Re-render the texture from CPU video memory if needed.
     void (*update)(Cpu* cpu);

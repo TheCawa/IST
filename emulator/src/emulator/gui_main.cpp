@@ -184,19 +184,27 @@ int main(int argc, char* argv[]) {
     if (ram_size_str) {
         ram_size = cpu_parse_size(ram_size_str);
         if (ram_size == 0) ram_size = backend->mem_size_default;
+        if ((uint64_t)ram_size > CPU_MAX_MEM_SIZE) {
+            emulator_show_error("RAM limit is 4G (got %s)", ram_size_str);
+            return 1;
+        }
     } else if (config.ram_kb > 0) {
         size_t kb = (size_t)config.ram_kb;
         if (kb < 64) kb = 64;
-        if (kb > 1024 * 1024) kb = 1024 * 1024; // 1 GB safety cap
+        if (kb > 4 * 1024 * 1024) kb = 4 * 1024 * 1024; // 4 GB limit
         ram_size = kb * 1024;
     }
     if (vram_size_str) {
         vram_size = cpu_parse_size(vram_size_str);
         if (vram_size == 0) vram_size = backend->vram_size_default;
+        if ((uint64_t)vram_size > CPU_MAX_MEM_SIZE) {
+            emulator_show_error("VRAM limit is 4G (got %s)", vram_size_str);
+            return 1;
+        }
     } else if (config.vram_kb > 0) {
         size_t kb = (size_t)config.vram_kb;
         if (kb < 64) kb = 64;
-        if (kb > 1024 * 1024) kb = 1024 * 1024; // 1 GB safety cap
+        if (kb > 4 * 1024 * 1024) kb = 4 * 1024 * 1024; // 4 GB limit
         vram_size = kb * 1024;
     }
 

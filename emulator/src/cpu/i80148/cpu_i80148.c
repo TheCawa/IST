@@ -250,6 +250,14 @@ uint64_t cpu_read_mem_i80148(Cpu* cpu, uint32_t addr, int mode) {
     if (addr == VRAM_BANK_REG_I80148) {
         return vram_bank_raw(cpu) & MODE_MASKS[mode];
     }
+    // Video card registers: CHARMAP_BASE, VIDEO_STATUS, CHAR_RES. They belong
+    // to the active video card and are readable at any access width.
+    if (addr == VC_CHARMAP_BASE_ADDR || addr == VC_STATUS_ADDR || addr == VC_CHAR_RES_ADDR) {
+        uint32_t val = (addr == VC_CHARMAP_BASE_ADDR) ? cpu->vc_charmap_base
+                     : (addr == VC_STATUS_ADDR)       ? cpu->vc_status
+                     :                                  cpu->vc_char_res;
+        return val & MODE_MASKS[mode];
+    }
     if (mode == MODE_BYTE && addr == KBD_ASCII_ADDR_I80148) {
         return kbd_read_ascii((Cpu*)cpu);
     }
@@ -433,6 +441,16 @@ void cpu_write_mem_i80148(Cpu* cpu, uint32_t addr, uint64_t val, int mode) {
             cpu->screen_dirty = true;
             if (cpu->update_term_res) cpu->update_term_res(cpu);
         }
+        return;
+    }
+    // CHARMAP_BASE is writable: a program may point the text renderer to its
+    // own character map. VIDEO_STATUS and CHAR_RES are read-only.
+    if (addr == VC_CHARMAP_BASE_ADDR) {
+        cpu->vc_charmap_base = (uint32_t)(val & 0xFFFFFFFF);
+        cpu->screen_dirty = true;
+        return;
+    }
+    if (addr == VC_STATUS_ADDR || addr == VC_CHAR_RES_ADDR) {
         return;
     }
     // RTC MMIO writes (0x20020..0x2002F) are ignored for every access width:
