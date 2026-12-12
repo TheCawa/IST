@@ -2685,6 +2685,13 @@
 </thead>
 <tbody>
 <tr>
+<td><code>0014h</code></td>
+<td><code>00020014h</code></td>
+<td>R/W</td>
+<td><code>CHARMAP_BASE</code></td>
+<td>Начало карты символов в памяти</td>
+</tr>
+<tr>
 <td><code>0018h</code></td>
 <td><code>00020018h</code></td>
 <td>W</td>
@@ -2711,6 +2718,27 @@
 <td>R/W</td>
 <td><code>TERM_ATTR</code></td>
 <td>Атрибут символа (младшие 16 = fg, старшие 16 = bg)</td>
+</tr>
+<tr>
+<td><code>001Ch</code></td>
+<td><code>0002001Ch</code></td>
+<td>R/W</td>
+<td><code>CURSOR_STYLE</code></td>
+<td>Вид курсора в графических режимах</td>
+</tr>
+<tr>
+<td><code>001Dh</code></td>
+<td><code>0002001Dh</code></td>
+<td>R</td>
+<td><code>VIDEO_STATUS</code></td>
+<td>Бит 0: режим из <code>VC_MODE</code> отсутствует на карте</td>
+</tr>
+<tr>
+<td><code>001Eh</code></td>
+<td><code>0002001Eh</code></td>
+<td>R</td>
+<td><code>CHAR_RES</code></td>
+<td>Разрешение глифа <code>0x00WWWWLLLL</code> (WWWW — ширина, LLLL — высота)</td>
 </tr>
 <tr>
 <td><code>0060h</code></td>

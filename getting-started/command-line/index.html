@@ -2477,7 +2477,7 @@
 </tr>
 <tr>
 <td><code>--vc &lt;имя&gt;</code></td>
-<td><code>default</code>, <code>default-text</code>, <code>default-mono</code></td>
+<td><code>CVA</code>, <code>SCVA</code>, <code>TVA</code>, <code>MVA</code></td>
 <td>Выбирает видеокарту.</td>
 </tr>
 <tr>
@@ -2488,16 +2488,47 @@
 <tr>
 <td><code>--ram &lt;размер&gt;</code></td>
 <td>число с <code>K</code>, <code>M</code> или <code>G</code></td>
-<td>Размер RAM, например <code>16M</code>.</td>
+<td>Размер RAM, например <code>16M</code>. Не больше 4 ГБ.</td>
 </tr>
 <tr>
 <td><code>--vram &lt;размер&gt;</code></td>
 <td>число с <code>K</code>, <code>M</code> или <code>G</code></td>
-<td>Размер видеопамяти, например <code>512K</code>.</td>
+<td>Размер видеопамяти, например <code>512K</code>. Не больше 4 ГБ.</td>
 </tr>
 </tbody>
 </table>
 <p>Имена процессоров и видеокарт чувствительны к регистру.</p>
+<p>Верхний предел RAM и VRAM — 4 ГБ. Если указать больше, эмулятор покажет окно
+ошибки и закроется.</p>
+<p>Видеокарты:</p>
+<table>
+<thead>
+<tr>
+<th>Имя</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CVA</code></td>
+<td>Текст и графика, режимы выбираются через <code>VC_MODE</code></td>
+</tr>
+<tr>
+<td><code>SCVA</code></td>
+<td>Как <code>CVA</code>, но больше режимов: 256 цветов в тексте и 65536 цветов в графике</td>
+</tr>
+<tr>
+<td><code>TVA</code></td>
+<td>Только текст 80x25, 16 цветов</td>
+</tr>
+<tr>
+<td><code>MVA</code></td>
+<td>Только текст 80x25, монохромный</td>
+</tr>
+</tbody>
+</table>
+<p>Старые имена <code>default</code>, <code>default-text</code> и <code>default-mono</code> тоже работают.
+Режимы видеокарт описаны в <a href="../../architecture/devices/">Устройства</a>.</p>
 <h2 id="позиционные-аргументы">Позиционные аргументы<a class="headerlink" href="#позиционные-аргументы" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2559,7 +2590,7 @@ MMIO и окно VRAM. Эмулятор покажет окно ошибки.</p
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>emulator.exe --cpu i8046 --ram 32M
 </code></pre></div>
 <p>Запуск с явным BIOS и текстовой видеокартой:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>emulator.exe --bios BIOS/i80148/CBIOS.bin --vc default-text
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>emulator.exe --bios BIOS/i80148/CBIOS.bin --vc TVA
 </code></pre></div>
 <h2 id="ошибки">Ошибки<a class="headerlink" href="#ошибки" title="Permanent link">&para;</a></h2>
 <p>Если запуск не удался, эмулятор показывает окно с текстом ошибки. Это бывает,
@@ -2568,7 +2599,8 @@ MMIO и окно VRAM. Эмулятор покажет окно ошибки.</p
 <li>файл программы или BIOS не найден;</li>
 <li>имя процессора или видеокарты неизвестно;</li>
 <li>у параметра нет значения;</li>
-<li>адрес загрузки ниже пользовательской памяти.</li>
+<li>адрес загрузки ниже пользовательской памяти;</li>
+<li>размер RAM или VRAM больше 4 ГБ.</li>
 </ul>
 <p>После ошибки программа закрывается с кодом возврата <code>1</code>. Тот же текст
 печатается в консоль, если запустить с <code>--console</code>.</p>
@@ -2620,7 +2652,7 @@ MMIO и окно VRAM. Эмулятор покажет окно ошибки.</p
 </tr>
 <tr>
 <td><code>color_depth</code></td>
-<td><code>4</code> или <code>8</code> бит на пиксель.</td>
+<td>Глубина цвета: <code>4</code> — 16 цветов, <code>8</code> — 256 цветов, <code>16</code> — 65536 цветов (только SCVA).</td>
 </tr>
 <tr>
 <td><code>theme</code></td>

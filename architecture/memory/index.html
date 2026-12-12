@@ -811,6 +811,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#карты-символов-в-cmos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Карты символов в CMOS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#видеопамять-vram" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2341,6 +2352,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#карты-символов-в-cmos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Карты символов в CMOS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#видеопамять-vram" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2449,7 +2471,7 @@
 <td><code>0001FFFFh</code></td>
 <td>64 КБ</td>
 <td>CMOS</td>
-<td>Энергонезависимая память конфигурации</td>
+<td>Энергонезависимая память конфигурации; в конце лежат карты символов</td>
 </tr>
 <tr>
 <td><code>00020000h</code></td>
@@ -2488,6 +2510,40 @@
 </tr>
 </tbody>
 </table>
+<h2 id="карты-символов-в-cmos">Карты символов в CMOS<a class="headerlink" href="#карты-символов-в-cmos" title="Permanent link">&para;</a></h2>
+<p>Текстовые режимы берут глифы из памяти, а не из встроенного шрифта.</p>
+<table>
+<thead>
+<tr>
+<th>Начало</th>
+<th>Конец</th>
+<th>Размер</th>
+<th>Имя</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0001E800h</code></td>
+<td><code>0001EFFFh</code></td>
+<td>2048 байт</td>
+<td>Charmap0</td>
+<td>256 глифов 8x8</td>
+</tr>
+<tr>
+<td><code>0001F000h</code></td>
+<td><code>0001FFFFh</code></td>
+<td>4096 байт</td>
+<td>Charmap1</td>
+<td>256 глифов 8x16</td>
+</tr>
+</tbody>
+</table>
+<p>Один глиф занимает столько байт, сколько строк у шрифта (8 или 16). Байт — одна
+строка глифа, бит 7 — левый пиксель.</p>
+<p>Эмулятор загружает туда шрифт BIOS при старте. Программа может править карту
+по адресу <code>0001E800h</code>/<code>0001F000h</code> или указать свою карту через регистр
+<code>CHARMAP_BASE</code> (<code>00020014h</code>).</p>
 <h2 id="видеопамять-vram">Видеопамять (VRAM)<a class="headerlink" href="#видеопамять-vram" title="Permanent link">&para;</a></h2>
 <p>Видеопамять - это отдельное адресное пространство, размер которого настраивается (по умолчанию 512 КБ).</p>
 <p>CPU видит VRAM через <strong>окно</strong> по адресу <code>0x00050000</code>–<code>0x0005FFFF</code> (64 КБ). Страница окна выбирается регистром <code>BANK</code> (<code>0x00020007</code>): <code>BANK = 0</code> — окно следует за <code>TERM_BUFFER</code> (устаревшее поведение), <code>BANK = N</code> — явно выбирает страницу <code>N</code> (64 КБ). Видеокарта всегда отображает кадр от <code>TERM_BUFFER</code> (<code>0x00020070</code>), поэтому переключение <code>BANK</code> не двигает картинку.</p>

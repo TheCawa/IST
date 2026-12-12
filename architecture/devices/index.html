@@ -946,10 +946,32 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#режимы-видеокарты-default" class="md-nav__link">
+  <a href="#регистры-видеокарты" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Режимы видеокарты default
+        Регистры видеокарты
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#режимы-карты-cva" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Режимы карты CVA
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#дополнительные-режимы-карты-scva" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Дополнительные режимы карты SCVA
       
     </span>
   </a>
@@ -2520,10 +2542,32 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#режимы-видеокарты-default" class="md-nav__link">
+  <a href="#регистры-видеокарты" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Режимы видеокарты default
+        Регистры видеокарты
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#режимы-карты-cva" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Режимы карты CVA
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#дополнительные-режимы-карты-scva" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Дополнительные режимы карты SCVA
       
     </span>
   </a>
@@ -2785,25 +2829,78 @@
 <thead>
 <tr>
 <th>Имя</th>
+<th>Полное имя</th>
 <th>Описание</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>default</code></td>
+<td><code>CVA</code></td>
+<td>Color Video Array</td>
 <td>Комбинированная текстовая/графическая карта, режим выбирается через <code>VC_MODE</code></td>
 </tr>
 <tr>
-<td><code>default-text</code></td>
+<td><code>SCVA</code></td>
+<td>Super Color Video Array</td>
+<td>То же самое плюс режимы 256 цветов в тексте и 65536 цветов в графике</td>
+</tr>
+<tr>
+<td><code>TVA</code></td>
+<td>Text Video Array</td>
 <td>Только текстовый режим 80x25, 16 цветов</td>
 </tr>
 <tr>
-<td><code>default-mono</code></td>
+<td><code>MVA</code></td>
+<td>Mono Video Array</td>
 <td>Только монохромный текстовый режим 80x25 (зелёный фосфор)</td>
 </tr>
 </tbody>
 </table>
-<h3 id="режимы-видеокарты-default">Режимы видеокарты <code>default</code><a class="headerlink" href="#режимы-видеокарты-default" title="Permanent link">&para;</a></h3>
+<p>Старые имена <code>default</code>, <code>default-text</code> и <code>default-mono</code> работают как
+псевдонимы для <code>CVA</code>, <code>TVA</code> и <code>MVA</code>.</p>
+<h3 id="регистры-видеокарты">Регистры видеокарты<a class="headerlink" href="#регистры-видеокарты" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Адрес</th>
+<th>Доступ</th>
+<th>Имя</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00020014</code></td>
+<td>R/W</td>
+<td><code>CHARMAP_BASE</code></td>
+<td>Начало карты символов. По умолчанию <code>0x0001F000</code> для глифов 8x16 и <code>0x0001E800</code> для 8x8</td>
+</tr>
+<tr>
+<td><code>0x0002001A</code></td>
+<td>R/W</td>
+<td><code>VC_MODE</code></td>
+<td>Текущий видеорежим</td>
+</tr>
+<tr>
+<td><code>0x0002001D</code></td>
+<td>R</td>
+<td><code>VIDEO_STATUS</code></td>
+<td>Бит 0: режим из <code>VC_MODE</code> отсутствует на этой карте</td>
+</tr>
+<tr>
+<td><code>0x0002001E</code></td>
+<td>R</td>
+<td><code>CHAR_RES</code></td>
+<td>Разрешение глифа: <code>0x00WWWWLLLL</code>, <code>WWWW</code> — ширина, <code>LLLL</code> — высота</td>
+</tr>
+</tbody>
+</table>
+<p><code>CHAR_RES</code> задаёт сама видеокарта при смене режима. Например, режим <code>00h</code>
+возвращает <code>0x00080010</code> (8x16), режим <code>10h</code> — <code>0x00080008</code> (8x8).</p>
+<p>Если записать в <code>VC_MODE</code> режим, которого нет на карте, карта показывает <code>00h</code>,
+а в <code>VIDEO_STATUS</code> устанавливает бит 0. Так программа узнаёт, что режим не
+поддерживается.</p>
+<h3 id="режимы-карты-cva">Режимы карты CVA<a class="headerlink" href="#режимы-карты-cva" title="Permanent link">&para;</a></h3>
 <p>Режим задаётся через регистр <code>VC_MODE</code> (<code>0x0002001Ah</code>):</p>
 <table>
 <thead>
@@ -2815,7 +2912,7 @@
 <tbody>
 <tr>
 <td><code>00h</code></td>
-<td>80x25 текст, шрифт 8x16, 16-цветная палитра VGA (640x400)</td>
+<td>80x25 текст, глифы 8x16, 16-цветная палитра VGA (640x400)</td>
 </tr>
 <tr>
 <td><code>01h</code></td>
@@ -2823,15 +2920,15 @@
 </tr>
 <tr>
 <td><code>10h</code></td>
-<td>40x30 текст, шрифт 8x8, 16 цветов (320x240)</td>
+<td>40x30 текст, глифы 8x8, 16 цветов (320x240)</td>
 </tr>
 <tr>
 <td><code>11h</code></td>
-<td>80x60 текст, шрифт 8x8, 16 цветов (640x480)</td>
+<td>80x60 текст, глифы 8x8, 16 цветов (640x480)</td>
 </tr>
 <tr>
 <td><code>12h</code></td>
-<td>80x30 текст, шрифт 8x8 растянут до 8x16, 16 цветов (640x480)</td>
+<td>80x30 текст, глифы 8x16, 16 цветов (640x480)</td>
 </tr>
 <tr>
 <td><code>20h</code></td>
@@ -2847,6 +2944,48 @@
 </tr>
 </tbody>
 </table>
+<h3 id="дополнительные-режимы-карты-scva">Дополнительные режимы карты SCVA<a class="headerlink" href="#дополнительные-режимы-карты-scva" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Код</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>02h</code></td>
+<td>80x25 текст, глифы 8x16, 256 цветов (640x400)</td>
+</tr>
+<tr>
+<td><code>13h</code></td>
+<td>100x40 текст, глифы 8x16, 16 цветов (800x640)</td>
+</tr>
+<tr>
+<td><code>14h</code></td>
+<td>100x40 текст, глифы 8x16, 256 цветов (800x640)</td>
+</tr>
+<tr>
+<td><code>15h</code></td>
+<td>80x60 текст, глифы 8x8, 256 цветов (640x480)</td>
+</tr>
+<tr>
+<td><code>16h</code></td>
+<td>80x30 текст, глифы 8x16, 256 цветов (640x480)</td>
+</tr>
+<tr>
+<td><code>23h</code></td>
+<td>800x600 графический, 65536 цветов (RGB565, 2 байта на точку)</td>
+</tr>
+<tr>
+<td><code>24h</code></td>
+<td>1024x768 графический, 65536 цветов (RGB565), нужен VRAM 2 МБ</td>
+</tr>
+</tbody>
+</table>
+<p>В режиме на 256 цветов байт атрибута задаёт номер цвета глифа, а фон всегда
+чёрный. В режиме на 16 цветов младшая тетрада атрибута — цвет текста, старшая —
+цвет фона.</p>
 <h2 id="fpu-сопроцессор-с-плавающей-точкой">FPU (сопроцессор с плавающей точкой)<a class="headerlink" href="#fpu-сопроцессор-с-плавающей-точкой" title="Permanent link">&para;</a></h2>
 <p>FPU работает с числами в формате IEEE 754 float32. Для выполнения операции нужно записать операнды в <code>FPU_A</code> и <code>FPU_B</code>, затем записать код операции в <code>FPU_OP</code>. Результат читается из <code>FPU_RESULT</code>.</p>
 <h3 id="коды-операций">Коды операций<a class="headerlink" href="#коды-операций" title="Permanent link">&para;</a></h3>
