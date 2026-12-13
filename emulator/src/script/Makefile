@@ -17,7 +17,7 @@ CC      = gcc
 CXX     = g++
 CFLAGS  = -Wall -Wextra -std=c11 -I$(SRC_DIR)/include -I"$(SDL_INC_PATH)"
 CXXFLAGS= -Wall -Wextra -std=c++17 -I$(SRC_DIR)/include -I"$(SDL_INC_PATH)"
-LDFLAGS = -L"$(SDL_LIB_PATH)" -static -static-libgcc -static-libstdc++ -lmingw32 -lSDL2main -Wl,-Bdynamic -lSDL2 -lcomdlg32 -Wl,-Bstatic
+LDFLAGS = -L"$(SDL_LIB_PATH)" -static -static-libgcc -static-libstdc++ -lmingw32 -lSDL2main -Wl,-Bdynamic -lSDL2 -lcomdlg32 -Wl,-Bstatic -lwinhttp
 
 TARGET_NAME = emulator.exe
 TARGET      = $(DIST_DIR)/$(TARGET_NAME)
@@ -31,6 +31,9 @@ CPU_GUI_CPP_SOURCES = $(wildcard $(SRC_DIR_CPU)/*/*.cpp)
 GUI_CPP_SOURCES = $(SRC_DIR_EMU)/gui_main.cpp \
                   $(SRC_DIR_EMU)/gui_emulator.cpp \
                   $(SRC_DIR_EMU)/discord_rpc.cpp \
+                  $(SRC_DIR_EMU)/i18n.cpp \
+                  $(SRC_DIR_EMU)/updater.cpp \
+                  $(SRC_DIR_EMU)/screenshot.cpp \
                   $(wildcard $(SRC_DIR_EMU)/imgui*.cpp) \
                   $(CPU_GUI_CPP_SOURCES)
 
@@ -51,6 +54,12 @@ RC_OBJ   = $(BUILD_DIR)/app.res.o
 
 BIOS_SRC = $(SRC_DIR)/assets/bios
 BIOS_DST = $(DIST_DIR)/bios
+
+LOCALIZATION_SRC = $(SRC_DIR)/assets/localization
+LOCALIZATION_DST = $(DIST_DIR)/localization
+
+FONTS_SRC = $(SRC_DIR)/assets/fonts
+FONTS_DST = $(DIST_DIR)/fonts
 
 # ==================== OUTPUT MODE ====================
 # Default: one line per file. `make V=1` shows full command lines.
@@ -74,14 +83,14 @@ _UNUSED := $(foreach d,$(OBJ_DIRS) $(DIST_DIR),\
 endif
 
 # ==================== RULES ====================
-.PHONY: all console clean run deploy_dlls deploy_bios help
+.PHONY: all console clean run deploy_dlls deploy_bios deploy_localization deploy_fonts help
 
-all: $(TARGET) deploy_dlls deploy_bios
+all: $(TARGET) deploy_dlls deploy_bios deploy_localization deploy_fonts
 	@echo.
 	@echo [DONE] $(TARGET)
 	@echo.
 
-console: $(DIST_DIR)/console_emu.exe deploy_dlls deploy_bios
+console: $(DIST_DIR)/console_emu.exe deploy_dlls deploy_bios deploy_localization deploy_fonts
 	@echo.
 	@echo [DONE] $(DIST_DIR)/console_emu.exe
 	@echo.
@@ -146,6 +155,22 @@ deploy_bios:
 	    xcopy /E /I /Y /Q /D "$(subst /,\,$(BIOS_SRC))" "$(subst /,\,$(BIOS_DST))" >nul \
 	) else ( \
 	    echo [WARN] BIOS folder not found: $(BIOS_SRC) \
+	)
+
+deploy_localization:
+	@if exist "$(subst /,\,$(LOCALIZATION_SRC))" ( \
+	    echo [I18N] Deploying $(notdir $(LOCALIZATION_SRC)) folder... & \
+	    xcopy /E /I /Y /Q /D "$(subst /,\,$(LOCALIZATION_SRC))" "$(subst /,\,$(LOCALIZATION_DST))" >nul \
+	) else ( \
+	    echo [WARN] Localization folder not found: $(LOCALIZATION_SRC) \
+	)
+
+deploy_fonts:
+	@if exist "$(subst /,\,$(FONTS_SRC))" ( \
+	    echo [FONT] Deploying $(notdir $(FONTS_SRC)) folder... & \
+	    xcopy /E /I /Y /Q /D "$(subst /,\,$(FONTS_SRC))" "$(subst /,\,$(FONTS_DST))" >nul \
+	) else ( \
+	    echo [WARN] Fonts folder not found: $(FONTS_SRC) \
 	)
 
 # ---------- Directories (backstop after `make clean`) ----------

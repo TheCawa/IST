@@ -296,6 +296,7 @@ static void default_reset(Cpu* cpu) {
 
     // The BIOS default character maps are always present after a reset.
     charmap_preload(cpu);
+    charmap_reset_regs(cpu);
     g_charmap_loaded = 1;
     charmap_set_regs(cpu, 16);
     g_reg_glyph_h = 16;
@@ -502,7 +503,7 @@ static void default_update(Cpu* cpu) {
     // Keep the cursor inside the new grid after a mode switch (e.g. 0x10).
     term_res_clamp_cursor(cpu);
     uint32_t base = default_norm_base(cpu);
-    bool blink = (mode->type == MODE_TYPE_TEXT) && (((SDL_GetTicks() / 500) & 1) == 0);
+    bool blink = (mode->type == MODE_TYPE_TEXT) && (((emu_video_ticks() / 500) & 1) == 0);
     uint8_t cursor_style = default_cursor_style(cpu);
 
     if (base != default_prev_base ||

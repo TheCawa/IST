@@ -36,7 +36,15 @@ uint8_t charmap_row(Cpu* cpu, uint32_t base, int glyph_h, uint8_t ch, int row);
 // The BIOS default character maps are always available after this call.
 void charmap_preload(Cpu* cpu);
 
-// Write CHAR_RES / CHARMAP_BASE for a glyph size (8x8 or 8x16).
+// Restore CHARMAP_BASE88 / CHARMAP_BASE816 to the built-in font addresses.
+void charmap_reset_regs(Cpu* cpu);
+
+// Character-map base for a glyph height (8 or 16), from CHARMAP_BASE88/816.
+// Falls back to the built-in map address when the register is zero.
+uint32_t charmap_base_for_height(Cpu* cpu, int glyph_h);
+
+// Write CHAR_RES / CHARMAP_BASE for a glyph size (8x8 or 8x16). The active
+// CHARMAP_BASE follows CHARMAP_BASE88 or CHARMAP_BASE816 for that height.
 void charmap_set_regs(Cpu* cpu, int glyph_h);
 
 #ifdef __cplusplus

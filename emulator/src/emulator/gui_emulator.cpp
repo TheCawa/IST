@@ -30,6 +30,9 @@
 #include "videocards.h"
 #include "cpu_api.h"
 #include "discord_rpc.h"
+#include "i18n.hpp"
+#include "screenshot.hpp"
+#include "updater.hpp"
 #include <cstring>
 #include <cstdlib>
 #include <cstdio>
@@ -49,6 +52,15 @@ static int g_display_width = 640;
 static int g_display_height = 400;
 static HWND    g_emu_hwnd = nullptr;
 static WNDPROC g_emu_old_wndproc = nullptr;
+static bool g_rendering = false;
+static Cpu* g_lr_cpu = nullptr;
+static SDL_Renderer* g_lr_renderer = nullptr;
+static std::vector<uint8_t>* g_lr_mem = nullptr;
+static std::vector<uint8_t>* g_lr_vram = nullptr;
+static void emu_live_resize_render(void);
+static uint32_t g_video_time_ms = 0;
+static uint32_t g_video_last_tick = 0;
+extern "C" uint32_t emu_video_ticks(void) { return g_video_time_ms; }
 
 // CPU frequency indicator state.
 static int g_steps_this_frame = 0;
@@ -108,9 +120,75 @@ static int g_theme = EMU_THEME_LIGHT;
 
 // Settings window (HELP > Preferences...).
 static bool g_open_settings = false;
+static bool g_open_updates = false;      // request to show the update window
+static bool g_updates_window = false;    // update window is open
 static bool g_discord_enabled = true;
-static int g_language = 0;          // 0 = English (only option for now, see #24)
-static bool g_check_updates = false; // Persisted stub for #28
+static int g_language = EMU_LANG_ENGLISH;      // Stored in emulator.cfg (#24)
+static bool g_check_updates = false;            // Check on start (#28)
+static bool g_font_reload = false;              // Rebuild the atlas after a language change
+
+// Translated labels change with the language, so their ImGui IDs would change
+// too and windows/tabs would jump to a saved position of another language.
+// The "###id" suffix gives a fixed ID; ImGui does not draw it.
+static const char* emu_tr_id(char* buf, size_t size, const char* english) {
+    snprintf(buf, size, "%s###%s", tr(english), english);
+    return buf;
+}
+
+// Screenshots (issue #15). 0 = none, 1 = copy to the clipboard, 2 = save PNG.
+static int  g_screenshot_action = 0;
+static char g_screenshot_path[MAX_PATH] = "";
+static char g_toast_text[600] = "";
+static Uint32 g_toast_until = 0;
+
+// UI font. Departure Mono (Latin + Cyrillic) is used when it is deployed next to
+// emulator.exe. If the file is missing, Segoe UI (or Arial) is loaded from the
+// Windows folder. One font for all languages keeps the layout the same when the
+// user switches language.
+static bool emu_find_exe_file(const char* relative, char* out, size_t out_size) {
+    char exe_path[MAX_PATH] = "";
+    const DWORD n = GetModuleFileNameA(nullptr, exe_path, sizeof(exe_path));
+    if (n == 0 || n >= sizeof(exe_path)) return false;
+    char* slash = strrchr(exe_path, '\\');
+    if (!slash) return false;
+    *slash = '\0';
+    snprintf(out, out_size, "%s\\%s", exe_path, relative);
+    FILE* f = fopen(out, "rb");
+    if (!f) return false;
+    fclose(f);
+    return true;
+}
+
+static bool emu_find_ui_font(char* out, size_t out_size) {
+    if (emu_find_exe_file("fonts\\DepartureMono-Regular.otf", out, out_size)) return true;
+    char windows_dir[MAX_PATH] = "";
+    if (GetWindowsDirectoryA(windows_dir, sizeof(windows_dir)) == 0) return false;
+    const char* candidates[] = { "\\Fonts\\segoeui.ttf", "\\Fonts\\arial.ttf" };
+    for (const char* candidate : candidates) {
+        snprintf(out, out_size, "%s%s", windows_dir, candidate);
+        FILE* f = fopen(out, "rb");
+        if (f) { fclose(f); return true; }
+    }
+    return false;
+}
+
+static void emu_rebuild_ui_font(void) {
+    ImGuiIO& io = ImGui::GetIO();
+    io.Fonts->ClearFonts();
+    char font_path[MAX_PATH] = "";
+    if (emu_find_ui_font(font_path, sizeof(font_path))) {
+        // Departure Mono is a pixel font on an 11 px grid. Keep the size an
+        // integer so the pixels stay sharp: no oversampling, snapped positions.
+        ImFontConfig cfg;
+        cfg.OversampleH = 1;
+        cfg.OversampleV = 1;
+        cfg.PixelSnapH = true;
+        ImFont* font = io.Fonts->AddFontFromFileTTF(
+            font_path, 16.0f, &cfg, io.Fonts->GetGlyphRangesCyrillic());
+        if (font) return;
+    }
+    io.Fonts->AddFontDefault();
+}
 
 // Open a URL in the host browser (Help > About links).
 static void emu_open_url(const char* url) {
@@ -190,6 +268,12 @@ static LRESULT CALLBACK emu_frameless_wndproc(HWND hwnd, UINT msg, WPARAM wp, LP
         break;
     case WM_NCACTIVATE: return TRUE; // не перерисовывать нативную рамку при активации
     case WM_NCPAINT:    return 0;    // нечего рисовать в non-client
+    case WM_SIZE: {
+        LRESULT r = CallWindowProcA(g_emu_old_wndproc, hwnd, msg, wp, lp);
+        if (wp != SIZE_MINIMIZED && !g_rendering)
+            emu_live_resize_render();
+        return r;
+    }
     }
     return CallWindowProcA(g_emu_old_wndproc, hwnd, msg, wp, lp);
 }
@@ -338,6 +422,30 @@ static std::vector<BiosEntry> g_bios_entries;
 static bool g_input_captured = false;
 static bool g_scale_mode = false;
 static void emu_set_scale_mode(bool on);
+static void emulator_reset_cpu(Cpu* cpu, std::vector<uint8_t>& memory, std::vector<uint8_t>& vram);
+
+// Short status message in the bottom-right corner of the window.
+static void emu_toast(const char* text) {
+    snprintf(g_toast_text, sizeof(g_toast_text), "%s", text ? text : "");
+    g_toast_until = SDL_GetTicks() + 3000;
+}
+
+static bool save_file_dialog(char* out_path, size_t max_len, const char* filter,
+                             const char* title, const char* def_ext);
+
+static void emu_screenshot_copy(void) {
+    g_screenshot_action = 1;
+}
+
+static void emu_screenshot_save(void) {
+    char path[MAX_PATH] = "";
+    if (!save_file_dialog(path, sizeof(path),
+                          "PNG image (*.png)\0*.png\0All files (*.*)\0*.*\0",
+                          tr("Save screenshot"), "png"))
+        return;
+    snprintf(g_screenshot_path, sizeof(g_screenshot_path), "%s", path);
+    g_screenshot_action = 2;
+}
 
 // Native Windows file-open dialog
 static bool open_file_dialog(char* out_path, size_t max_len, const char* filter, const char* title) {
@@ -603,7 +711,10 @@ void emulator_apply_config(const EmulatorConfig* cfg) {
     g_theme = (cfg->theme == EMU_THEME_DARK) ? EMU_THEME_DARK : EMU_THEME_LIGHT;
 
     g_discord_enabled = (cfg->discord_rpc != 0);
-    g_language = 0;  // English is the only language for now (see #24).
+    g_language = cfg->language;
+    if (g_language < 0 || g_language >= EMU_LANG_COUNT) g_language = EMU_LANG_ENGLISH;
+    i18n_set_language(g_language);
+    g_font_reload = true;
     g_check_updates = (cfg->check_updates != 0);
 
     int speed = cfg->speed_mode;
@@ -707,22 +818,48 @@ static void emulator_release_input(void) {
 
 static bool emulator_handle_host_hotkeys(Cpu* cpu, SDL_Event* e) {
     if (!cpu || !e) return false;
-
     if (e->type != SDL_KEYDOWN || e->key.repeat) return false;
 
-    Uint16 mod = e->key.keysym.mod;
+    // Screenshots also work while the emulated machine has input capture,
+    // because ImGui does not receive key events in that mode.
+    if (g_input_captured && e->key.keysym.scancode == SDL_SCANCODE_F12) {
+        if (e->key.keysym.mod & KMOD_CTRL) emu_screenshot_save();
+        else emu_screenshot_copy();
+        return true;
+    }
 
-    if ((mod & KMOD_CTRL) && (mod & KMOD_ALT)) {
-        if (e->key.keysym.scancode == SDL_SCANCODE_G) {
-            if (g_input_captured) {
-                emulator_release_input();
-                input_set_modifiers(cpu, 0);
+    Uint16 mod = e->key.keysym.mod;
+    if (!(mod & KMOD_CTRL) || !(mod & KMOD_ALT)) return false;
+
+    SDL_Scancode sc = e->key.keysym.scancode;
+
+    if (sc == SDL_SCANCODE_G) {
+        if (g_input_captured) {
+            emulator_release_input();
+            input_set_modifiers(cpu, 0);
+        }
+        return true;
+    }
+    if (sc == SDL_SCANCODE_F) {
+        emu_set_scale_mode(!g_scale_mode);
+        return true;
+    }
+
+    if (mod & KMOD_SHIFT) {
+        if (sc == SDL_SCANCODE_R) {
+            if (g_lr_mem && g_lr_vram) {
+                emulator_reset_cpu(cpu, *g_lr_mem, *g_lr_vram);
+                g_cpu_running = true;
             }
             return true;
         }
-
-        if (e->key.keysym.scancode == SDL_SCANCODE_F) {
-            emu_set_scale_mode(!g_scale_mode);
+        if (sc == SDL_SCANCODE_P) {
+            g_cpu_running = !g_cpu_running;
+            return true;
+        }
+        if (sc == SDL_SCANCODE_S) {
+            g_cpu_running = false;
+            g_step_requested = true;
             return true;
         }
     }
@@ -844,6 +981,10 @@ bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const V
 
     ImGui_ImplSDL2_InitForSDLRenderer(g_window, renderer);
     ImGui_ImplSDLRenderer2_Init(renderer);
+
+    // Load a font with Cyrillic / Latin-1 coverage for non-English languages.
+    emu_rebuild_ui_font();
+    g_font_reload = false;
 
     emu_logo_init(renderer);
     SDL_ShowWindow(g_window);
@@ -1271,25 +1412,25 @@ static void render_bios_tab(Cpu* cpu, std::vector<uint8_t>& memory,
                             std::vector<uint8_t>& vram) {
     if (g_bios_needs_scan) rescan_bios_files();
 
-    ImGui::TextWrapped("BIOS folder: %s", g_bios_root[0] ? g_bios_root : "(not found)");
-    ImGui::TextWrapped("Loaded: %s", g_selected_bios_path[0] ? g_selected_bios_path : "(none)");
+    ImGui::TextWrapped(tr("BIOS folder: %s"), g_bios_root[0] ? g_bios_root : tr("(not found)"));
+    ImGui::TextWrapped(tr("Loaded: %s"), g_selected_bios_path[0] ? g_selected_bios_path : tr("(none)"));
 
-    if (ImGui::Button("Rescan", ImVec2(90, 0))) {
+    if (ImGui::Button(tr("Rescan"), ImVec2(90, 0))) {
         g_bios_needs_scan = true;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Load BIOS file...", ImVec2(150, 0))) {
+    if (ImGui::Button(tr("Load BIOS file..."), ImVec2(150, 0))) {
         char path[MAX_PATH] = "";
         if (open_file_dialog(path, sizeof(path),
                 "BIOS images (*.bin)\0*.bin\0All files (*.*)\0*.*\0",
-                "Select BIOS image")) {
+                tr("Select BIOS image"))) {
             load_bios_file(cpu, memory, vram, path);
             g_bios_selected = -1;
             g_bios_needs_scan = true;
         }
     }
     ImGui::SameLine();
-    ImGui::Checkbox("Current CPU only", &g_bios_only_current);
+    ImGui::Checkbox(tr("Current CPU only"), &g_bios_only_current);
 
     if (g_bios_status[0]) {
         ImGui::TextColored(emu_success_color(), "%s", g_bios_status);
@@ -1300,8 +1441,8 @@ static void render_bios_tab(Cpu* cpu, std::vector<uint8_t>& memory,
     const std::string current = g_current_backend ? g_current_backend->name : "";
     ImGui::BeginChild("BiosList", ImVec2(0, 250), true);
     if (g_bios_entries.empty()) {
-        ImGui::TextDisabled("No .bin files found.");
-        ImGui::TextDisabled("Expected layout: i80148/PC48/BIOS/<cpu-model>/*.bin");
+        ImGui::TextDisabled("%s", tr("No .bin files found."));
+        ImGui::TextDisabled("%s", tr("Expected layout: i80148/PC48/BIOS/<cpu-model>/*.bin"));
     } else {
         std::string last_group;
         bool group_open = false;
@@ -1345,7 +1486,7 @@ static void render_bios_tab(Cpu* cpu, std::vector<uint8_t>& memory,
         if (group_open) ImGui::TreePop();
 
         if (!any_visible) {
-            ImGui::TextDisabled("No BIOS images for the current CPU model.");
+            ImGui::TextDisabled("%s", tr("No BIOS images for the current CPU model."));
         }
     }
     ImGui::EndChild();
@@ -1353,7 +1494,7 @@ static void render_bios_tab(Cpu* cpu, std::vector<uint8_t>& memory,
     bool has_selection = g_bios_selected >= 0 &&
                          g_bios_selected < (int)g_bios_entries.size();
     if (!has_selection) ImGui::BeginDisabled();
-    if (ImGui::Button("Load selected BIOS", ImVec2(180, 0))) {
+    if (ImGui::Button(tr("Load selected BIOS"), ImVec2(180, 0))) {
         if (g_bios_selected >= 0 &&
             g_bios_selected < (int)g_bios_entries.size()) {
             load_bios_file(cpu, memory, vram,
@@ -1362,13 +1503,13 @@ static void render_bios_tab(Cpu* cpu, std::vector<uint8_t>& memory,
     }
     if (!has_selection) ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("Clear selection", ImVec2(130, 0))) {
+    if (ImGui::Button(tr("Clear selection"), ImVec2(130, 0))) {
         g_bios_selected = -1;
         has_selection = false;
     }
     if (g_bios_selected >= 0 &&
         g_bios_selected < (int)g_bios_entries.size()) {
-        ImGui::TextWrapped("Selected: %s",
+        ImGui::TextWrapped(tr("Selected: %s"),
                            g_bios_entries[g_bios_selected].path.c_str());
     }
 }
@@ -1389,7 +1530,6 @@ static void emu_window_minimize() {
     if (g_window) SDL_MinimizeWindow(g_window);
 }
 
-static bool g_scale_maximized_by_us = false;
 static void emu_set_scale_mode(bool on) {
     if (on == g_scale_mode) return;
     g_scale_mode = on;
@@ -1474,8 +1614,9 @@ static SDL_HitTestResult SDLCALL emu_window_hit_test(SDL_Window* win,
     if (!win || !area) return SDL_HITTEST_NORMAL;
 
     Uint32 flags = SDL_GetWindowFlags(win);
-    if (flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN))
+    if (flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN)) {
         return SDL_HITTEST_NORMAL;
+    }
 
     int w = 0, h = 0;
     SDL_GetWindowSize(win, &w, &h);
@@ -1541,8 +1682,8 @@ static bool emu_titlebar_button(const char* id, float x, float w, float h, int k
     } else if (kind == 3) {
         dl->AddRect(ImVec2(cx - s, cy - s + 2.0f), ImVec2(cx + s - 2.0f, cy + s),
                     fg, 0.0f, 0, 1.0f);
-        dl->AddRect(ImVec2(cx - s + 2.0f, cy - s), ImVec2(cx + s, cy + s - 2.0f),
-                    fg, 0.0f, 0, 1.0f);
+        dl->AddLine(ImVec2(cx - s + 2.0f, cy - s), ImVec2(cx + s, cy - s), fg, 1.0f);
+        dl->AddLine(ImVec2(cx + s, cy - s), ImVec2(cx + s, cy + s - 2.0f), fg, 1.0f);
     } else {
         dl->AddLine(ImVec2(cx - s, cy - s), ImVec2(cx + s, cy + s), fg, 1.0f);
         dl->AddLine(ImVec2(cx - s, cy + s), ImVec2(cx + s, cy - s), fg, 1.0f);
@@ -1567,8 +1708,9 @@ static void emu_render_titlebar(void) {
                  ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
     // Drag area (the window buttons are drawn on top of it).
-    const float drag_w = (io.DisplaySize.x - btn_w * 3.0f > 0.0f)
-                             ? (io.DisplaySize.x - btn_w * 3.0f) : 0.0f;
+    const float buttons_w = btn_w * 3.0f;
+    const float drag_w = (io.DisplaySize.x - buttons_w > 0.0f)
+                             ? (io.DisplaySize.x - buttons_w) : 0.0f;
     ImGui::InvisibleButton("##titlebar_drag", ImVec2(drag_w, bar_h));
     const bool bar_hovered = ImGui::IsItemHovered();
     const bool bar_active  = ImGui::IsItemActive();
@@ -1611,7 +1753,7 @@ static void emu_render_titlebar(void) {
                 emu_titlebar_text_color(), title);
 
     // Window buttons.
-    float bx = io.DisplaySize.x - btn_w * 3.0f;
+    const float bx = io.DisplaySize.x - btn_w * 3.0f;
     if (emu_titlebar_button("##win_min", bx, btn_w, bar_h, 0)) emu_window_minimize();
     if (emu_titlebar_button("##win_max", bx + btn_w, btn_w, bar_h,
                             emu_window_is_maximized() ? 3 : 1))
@@ -1621,6 +1763,50 @@ static void emu_render_titlebar(void) {
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(2);
+}
+
+// Copy/save the frame that was just drawn (issue #15). Runs before
+// SDL_RenderPresent(), while the back buffer still holds the picture.
+static void emu_process_screenshot(SDL_Renderer* renderer) {
+    if (g_screenshot_action == 0) return;
+    const int action = g_screenshot_action;
+    g_screenshot_action = 0;
+
+    char error[256] = "";
+    bool ok;
+    if (action == 1) {
+        ok = screenshot_copy_to_clipboard(renderer, error, sizeof(error));
+        if (ok) emu_toast(tr("Screenshot copied to clipboard"));
+    } else {
+        ok = screenshot_save_png(renderer, g_screenshot_path, error, sizeof(error));
+        if (ok) {
+            char text[600];
+            snprintf(text, sizeof(text), tr("Screenshot saved: %s"), g_screenshot_path);
+            emu_toast(text);
+        }
+    }
+    if (!ok) {
+        char text[600];
+        snprintf(text, sizeof(text), tr("Screenshot failed: %s"), error);
+        emu_toast(text);
+    }
+}
+
+// Short-lived message in the bottom-right corner (screenshot result, ...).
+static void emu_render_toast(void) {
+    if (!g_toast_text[0] || SDL_GetTicks() > g_toast_until) return;
+    ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 12.0f, io.DisplaySize.y - 12.0f),
+                            ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+    ImGui::SetNextWindowBgAlpha(0.92f);
+    if (ImGui::Begin("##toast", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                         ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove |
+                         ImGuiWindowFlags_NoInputs)) {
+        ImGui::TextUnformatted(g_toast_text);
+    }
+    ImGui::End();
 }
 
 // Height of the custom title bar plus the menu bar.
@@ -1645,7 +1831,23 @@ static ImVec2 emu_screen_size(float box_w, float box_h) {
     return ImVec2(w, h);
 }
 
+static void emu_live_resize_render(void) {
+    if (g_lr_cpu && g_lr_renderer && g_lr_mem && g_lr_vram)
+        emulator_render(g_lr_cpu, g_lr_renderer, *g_lr_mem, *g_lr_vram);
+}
+
 void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& memory, std::vector<uint8_t>& vram) {
+    g_lr_cpu = cpu;
+    g_lr_renderer = renderer;
+    g_lr_mem = &memory;
+    g_lr_vram = &vram;
+    g_rendering = true;
+    {
+        uint32_t now = (uint32_t)SDL_GetTicks();
+        if (g_video_last_tick == 0) g_video_last_tick = now;
+        if (g_cpu_running) g_video_time_ms += (now - g_video_last_tick);
+        g_video_last_tick = now;
+    }
     (void)vram;  // available for future VRAM viewers
     if (cpu && cpu->backend && !g_current_backend) {
         g_current_backend = cpu->backend;
@@ -1671,9 +1873,29 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
     int display_w = (int)(g_display_width * g_display_scale);
     int display_h = (int)(g_display_height * g_display_scale);
 
+    if (g_font_reload) {
+        g_font_reload = false;
+        emu_rebuild_ui_font();
+    }
+
+    // Background update check: join the worker and notify on a new result.
+    updater_poll();
+    if (updater_consume_new_result()) {
+        UpdateStatus update = updater_status();
+        if (update == UpdateStatus::Available || update == UpdateStatus::Ready) {
+            g_open_updates = true;
+        }
+    }
+
     ImGui_ImplSDLRenderer2_NewFrame();
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
+
+    // Screenshot hotkeys (issue #15): F12 copies, Ctrl+F12 saves.
+    if (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_F12, false)) {
+        if (ImGui::GetIO().KeyCtrl) emu_screenshot_save();
+        else emu_screenshot_copy();
+    }
 
     if (g_scale_mode) {
         ImGuiIO& io = ImGui::GetIO();
@@ -1704,10 +1926,12 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
         ImGui::PopStyleColor();
         ImGui::PopStyleVar(2);
 
+        emu_render_toast();
         ImGui::Render();
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
+        emu_process_screenshot(renderer);
         SDL_RenderPresent(renderer);
         return;
     }
@@ -1727,19 +1951,19 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
     // submitted, and zero padding made them look clipped.
     ImGui::PopStyleVar();
     if (ImGui::BeginMenuBar()) {
-        if (ImGui::BeginMenu("FILE")) {
-            if (ImGui::MenuItem("Open ROM...")) {
+        if (ImGui::BeginMenu(tr("FILE"))) {
+            if (ImGui::MenuItem(tr("Open ROM..."))) {
                 if (open_file_dialog(g_rom_path, sizeof(g_rom_path),
                         "i80148 binaries (*.bin;*.hex)\0*.bin;*.hex\0All files (*.*)\0*.*\0",
-                        "Open ROM / Program")) {
+                        tr("Open ROM / Program"))) {
                     g_load_error[0] = '\0';
                     g_open_load_popup = true;
                 }
             }
-            if (ImGui::MenuItem("Open Disk Image...")) {
+            if (ImGui::MenuItem(tr("Open Disk Image..."))) {
                 if (open_file_dialog(g_disk_path, sizeof(g_disk_path),
                         "Disk images (*.bin;*.hex;*.img)\0*.bin;*.hex;*.img\0All files (*.*)\0*.*\0",
-                        "Open Disk Image")) {
+                        tr("Open Disk Image"))) {
                     if (g_disk_drive_idx >= 0 && g_disk_drive_idx < DISK_MAX_DRIVES) {
                         strncpy(cpu->disk_drives[g_disk_drive_idx].image_path, g_disk_path,
                                 sizeof(cpu->disk_drives[g_disk_drive_idx].image_path) - 1);
@@ -1749,29 +1973,29 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 }
             }
             ImGui::Separator();
-            if (ImGui::MenuItem("Save state...")) {
+            if (ImGui::MenuItem(tr("Save state..."))) {
                 char path[MAX_PATH] = "";
                 if (save_file_dialog(path, sizeof(path),
                         "Iprocessor state (*.ips)\0*.ips\0All files (*.*)\0*.*\0",
-                        "Save machine state", "ips")) {
+                        tr("Save machine state"), "ips")) {
                     if (!save_machine_state(cpu, path)) {
-                        emulator_show_error("Failed to save state to %s", path);
+                        emulator_show_error(tr("Failed to save state to %s"), path);
                     }
                 }
             }
-            if (ImGui::MenuItem("Load state...")) {
+            if (ImGui::MenuItem(tr("Load state..."))) {
                 char path[MAX_PATH] = "";
                 if (open_file_dialog(path, sizeof(path),
                         "Iprocessor state (*.ips)\0*.ips\0All files (*.*)\0*.*\0",
-                        "Load machine state")) {
+                        tr("Load machine state"))) {
                     if (!load_machine_state(cpu, path, memory)) {
-                        emulator_show_error("Failed to load state from %s", path);
+                        emulator_show_error(tr("Failed to load state from %s"), path);
                     }
                 }
             }
             ImGui::Separator();
-            if (ImGui::MenuItem("Reset CPU")) { emulator_reset_cpu(cpu, memory, vram); g_cpu_running = true; }
-            if (ImGui::MenuItem("Exit")) {
+            if (ImGui::MenuItem(tr("Reset CPU"))) { emulator_reset_cpu(cpu, memory, vram); g_cpu_running = true; }
+            if (ImGui::MenuItem(tr("Exit"))) {
                 emulator_save_current_config(cpu);
                 emulator_shutdown();
                 exit(0);
@@ -1779,8 +2003,8 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             ImGui::EndMenu();
         }
 
-        if (ImGui::BeginMenu("SYSTEM")) {
-            if (ImGui::BeginCombo("CPU", g_current_backend ? g_current_backend->name : "select")) {
+        if (ImGui::BeginMenu(tr("SYSTEM"))) {
+            if (ImGui::BeginCombo("CPU", g_current_backend ? g_current_backend->name : tr("select"))) {
                 extern const CpuBackend* cpu_backend_at(int idx);
                 extern int cpu_backend_count(void);
                 for (int i = 0; i < cpu_backend_count(); i++) {
@@ -1801,9 +2025,9 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             if (!drive_name) drive_name = cpu->disk_drives[g_disk_drive_idx].image_path[0]
                 ? strrchr(cpu->disk_drives[g_disk_drive_idx].image_path, '/')
                 : nullptr;
-            if (drive_name) drive_name++; else drive_name = "(empty)";
-            snprintf(drive_label, sizeof(drive_label), "Drive %d: %s", g_disk_drive_idx, drive_name);
-            if (ImGui::BeginCombo("Disk drive", drive_label)) {
+            if (drive_name) drive_name++; else drive_name = tr("(empty)");
+            snprintf(drive_label, sizeof(drive_label), tr("Drive %d: %s"), g_disk_drive_idx, drive_name);
+            if (ImGui::BeginCombo(tr("Disk drive"), drive_label)) {
                 for (int i = 0; i < DISK_MAX_DRIVES; i++) {
                     const char* name = cpu->disk_drives[i].image_path[0]
                         ? strrchr(cpu->disk_drives[i].image_path, '\\')
@@ -1811,9 +2035,9 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                     if (!name) name = cpu->disk_drives[i].image_path[0]
                         ? strrchr(cpu->disk_drives[i].image_path, '/')
                         : nullptr;
-                    if (name) name++; else name = "(empty)";
+                    if (name) name++; else name = tr("(empty)");
                     char label[64];
-                    snprintf(label, sizeof(label), "Drive %d: %s", i, name);
+                    snprintf(label, sizeof(label), tr("Drive %d: %s"), i, name);
                     bool selected = (i == g_disk_drive_idx);
                     if (ImGui::Selectable(label, selected)) {
                         g_disk_drive_idx = i;
@@ -1823,12 +2047,12 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 ImGui::EndCombo();
             }
             ImGui::SameLine();
-            if (ImGui::Button("Eject")) {
+            if (ImGui::Button(tr("Eject"))) {
                 disk_drive_free_image(&cpu->disk_drives[g_disk_drive_idx]);
                 cpu->disk_drives[g_disk_drive_idx].image_path[0] = '\0';
             }
             ImGui::SameLine();
-            if (ImGui::Button("Clear RAM")) {
+            if (ImGui::Button(tr("Clear RAM"))) {
                 uint32_t ram_start = cpu->backend ? cpu->backend->user_ram_start : 0x00060000;
                 if (ram_start < cpu->mem_size) {
                     memset(&cpu->mem[ram_start], 0, cpu->mem_size - ram_start);
@@ -1847,13 +2071,13 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             int ram_kb_editor = (int)(g_desired_ram_kb ? g_desired_ram_kb : (cpu->backend ? cpu->backend->mem_size_default / 1024 : 16 * 1024));
             int vram_kb_editor = (int)(g_desired_vram_kb ? g_desired_vram_kb : (cpu->backend ? cpu->backend->vram_size_default / 1024 : 512));
             ImGui::SetNextItemWidth(120.0f);
-            if (ImGui::InputInt("RAM (KB)", &ram_kb_editor, 64, 1024)) {
+            if (ImGui::InputInt(tr("RAM (KB)"), &ram_kb_editor, 64, 1024)) {
                 if (ram_kb_editor < 64) ram_kb_editor = 64;
                 if (ram_kb_editor > max_mem_kb) {
                     ram_kb_editor = max_mem_kb;
                     if (!ram_limit_warned) {
                         ram_limit_warned = true;
-                        emulator_show_error("RAM limit is 4 GB (%d KB).", max_mem_kb);
+                        emulator_show_error(tr("RAM limit is 4 GB (%d KB)."), max_mem_kb);
                     }
                 } else if (ram_kb_editor < max_mem_kb) {
                     ram_limit_warned = false;
@@ -1861,25 +2085,25 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 g_desired_ram_kb = (size_t)ram_kb_editor;
             }
             ImGui::SetNextItemWidth(120.0f);
-            if (ImGui::InputInt("VRAM (KB)", &vram_kb_editor, 64, 1024)) {
+            if (ImGui::InputInt(tr("VRAM (KB)"), &vram_kb_editor, 64, 1024)) {
                 if (vram_kb_editor < 64) vram_kb_editor = 64;
                 if (vram_kb_editor > max_mem_kb) {
                     vram_kb_editor = max_mem_kb;
                     if (!vram_limit_warned) {
                         vram_limit_warned = true;
-                        emulator_show_error("VRAM limit is 4 GB (%d KB).", max_mem_kb);
+                        emulator_show_error(tr("VRAM limit is 4 GB (%d KB)."), max_mem_kb);
                     }
                 } else if (vram_kb_editor < max_mem_kb) {
                     vram_limit_warned = false;
                 }
                 g_desired_vram_kb = (size_t)vram_kb_editor;
             }
-            ImGui::TextDisabled("Applied on Reset CPU. Limit: 4 GB.");
+            ImGui::TextDisabled("%s", tr("Applied on Reset CPU. Limit: 4 GB."));
 
             ImGui::Separator();
 
-            const char* speed_names[] = {"Adaptive", "Fixed", "Unlimited"};
-            if (ImGui::BeginCombo("CPU speed", speed_names[g_cpu_speed_mode])) {
+            const char* speed_names[] = {tr("Adaptive"), tr("Fixed"), tr("Unlimited")};
+            if (ImGui::BeginCombo(tr("CPU speed"), speed_names[g_cpu_speed_mode])) {
                 for (int i = 0; i < 3; i++) {
                     bool selected = (i == (int)g_cpu_speed_mode);
                     if (ImGui::Selectable(speed_names[i], selected)) {
@@ -1892,31 +2116,31 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
             if (g_cpu_speed_mode == CPU_SPEED_FIXED) {
                 ImGui::SetNextItemWidth(120.0f);
-                ImGui::InputInt("Steps/frame", &g_cpu_fixed_steps, 1, 100);
+                ImGui::InputInt(tr("Steps/frame"), &g_cpu_fixed_steps, 1, 100);
                 if (g_cpu_fixed_steps < 1) g_cpu_fixed_steps = 1;
             }
 
             ImGui::SetNextItemWidth(120.0f);
-            ImGui::InputInt("Max steps/frame", &g_cpu_max_steps, 100, 1000);
+            ImGui::InputInt(tr("Max steps/frame"), &g_cpu_max_steps, 100, 1000);
             if (g_cpu_max_steps < 1) g_cpu_max_steps = 1;
 
             ImGui::SetNextItemWidth(120.0f);
-            ImGui::InputInt("Frame budget (ms)", &g_cpu_budget_ms, 1, 2);
+            ImGui::InputInt(tr("Frame budget (ms)"), &g_cpu_budget_ms, 1, 2);
             if (g_cpu_budget_ms < 1) g_cpu_budget_ms = 1;
             if (g_cpu_budget_ms > 15) g_cpu_budget_ms = 15;
 
             ImGui::Separator();
-            ImGui::Text("Audio (PSG)");
+            ImGui::TextUnformatted(tr("Audio (PSG)"));
             ImGui::SetNextItemWidth(160.0f);
-            if (ImGui::SliderInt("PSG volume", &g_psg_volume, 0, 100, "%d%%")) {
+            if (ImGui::SliderInt(tr("PSG volume"), &g_psg_volume, 0, 100, "%d%%")) {
                 psg_set_master_volume(g_psg_volume / 100.0f);
             }
 
             ImGui::EndMenu();
         }
 
-        if (ImGui::BeginMenu("GRAPHICS")) {
-            if (ImGui::BeginCombo("Video card", g_vc ? g_vc->name : "select")) {
+        if (ImGui::BeginMenu(tr("GRAPHICS"))) {
+            if (ImGui::BeginCombo(tr("Video card"), g_vc ? g_vc->name : tr("select"))) {
                 for (int i = 0; g_video_cards[i]; i++) {
                     const VideoCard* vc = g_video_cards[i];
                     bool selected = (vc == g_vc);
@@ -1943,14 +2167,17 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                     break;
                 }
             }
-            if (ImGui::BeginCombo("Display resolution", current_res_name)) {
+            if (ImGui::BeginCombo(tr("Display resolution"), current_res_name)) {
                 for (int i = 0; i < (int)(sizeof(resolutions)/sizeof(resolutions[0])); i++) {
                     bool selected = (resolutions[i].w == g_display_width && resolutions[i].h == g_display_height);
                     if (ImGui::Selectable(resolutions[i].name, selected)) {
                         g_display_width = resolutions[i].w;
                         g_display_height = resolutions[i].h;
                         if (g_window) {
-                            SDL_SetWindowSize(g_window, g_display_width + 400, g_display_height + 80);
+                            Uint32 wf = SDL_GetWindowFlags(g_window);
+                            if (!(wf & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN))) {
+                                SDL_SetWindowSize(g_window, g_display_width + 400, g_display_height + 80);
+                            }
                         }
                     }
                     if (selected) ImGui::SetItemDefaultFocus();
@@ -1959,16 +2186,16 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             }
 
             // 65536 colors (16 bpp, RGB565) are available on the SCVA only.
-            const char* depth_names[] = { "16 colors (4 bpp)",
-                                          "256 colors (8 bpp)",
-                                          "65536 colors (16 bpp, RGB565)" };
+            const char* depth_names[] = { tr("16 colors (4 bpp)"),
+                                          tr("256 colors (8 bpp)"),
+                                          tr("65536 colors (16 bpp, RGB565)") };
             const int depth_values[] = { 16, 256, 65536 };
             const bool scva = (g_vc == &g_videocard_scva);
             const int depth_count = scva ? 3 : 2;
             int depth_idx = (g_color_depth == 16) ? 0
                           : (g_color_depth == 65536 ? 2 : 1);
             if (depth_idx >= depth_count) depth_idx = depth_count - 1;
-            if (ImGui::BeginCombo("Color depth", depth_names[depth_idx])) {
+            if (ImGui::BeginCombo(tr("Color depth"), depth_names[depth_idx])) {
                 for (int i = 0; i < depth_count; i++) {
                     bool selected = (i == depth_idx);
                     if (ImGui::Selectable(depth_names[i], selected)) {
@@ -1981,25 +2208,30 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 }
                 ImGui::EndCombo();
             }
-            ImGui::TextDisabled("The mode set by the program decides the real depth.");
+            ImGui::TextDisabled("%s", tr("The mode set by the program decides the real depth."));
 
             ImGui::Separator();
 
-            ImGui::Checkbox("4:3 aspect ratio", &g_display_4_3);
-            ImGui::Checkbox("Bilinear filtering", &g_bilinear);
+            ImGui::Checkbox(tr("4:3 aspect ratio"), &g_display_4_3);
+            ImGui::Checkbox(tr("Bilinear filtering"), &g_bilinear);
             bool stretch = g_scale_mode;
-            if (ImGui::Checkbox("Fullscreen (Ctrl+Alt+F)", &stretch))
+            if (ImGui::Checkbox(tr("Fullscreen (Ctrl+Alt+F)"), &stretch))
                 emu_set_scale_mode(stretch);
 
             ImGui::EndMenu();
         }
 
-        if (ImGui::BeginMenu("HELP")) {
-            if (ImGui::MenuItem("Preferences...")) {
+        if (ImGui::BeginMenu(tr("HELP"))) {
+            if (ImGui::MenuItem(tr("Preferences..."))) {
                 g_open_settings = true;
             }
             ImGui::Separator();
-            if (ImGui::MenuItem("About")) {
+            if (ImGui::MenuItem(tr("Check for updates..."))) {
+                g_open_updates = true;
+                updater_check_async();
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem(tr("About"))) {
                 g_open_about_popup = true;
             }
             ImGui::EndMenu();
@@ -2011,48 +2243,48 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
     // --- About modal (HELP > About) ---
     if (g_open_about_popup) {
-        ImGui::OpenPopup("About IST Emulator");
+        ImGui::OpenPopup(tr("About IST Emulator"));
         g_open_about_popup = false;
     }
-    if (ImGui::BeginPopupModal("About IST Emulator", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (ImGui::BeginPopupModal(tr("About IST Emulator"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         if (g_logo_tex) {
             ImGui::Image((ImTextureID)(intptr_t)g_logo_tex, ImVec2(64, 64));
             ImGui::SameLine();
         }
 
         ImGui::BeginGroup();
-        ImGui::Text("IST Emulator");
-        ImGui::Text("Version %s", IST_VERSION);
-        ImGui::TextDisabled("Emulator of the IST virtual computer");
+        ImGui::TextUnformatted(tr("IST Emulator"));
+        ImGui::Text(tr("Version %s"), IST_VERSION);
+        ImGui::TextDisabled("%s", tr("Emulator of the IST virtual computer"));
         ImGui::EndGroup();
 
         ImGui::Spacing();
-        ImGui::TextWrapped("Runs programs for the IST processors with the PC48 "
-                           "peripherals: video, disk, timer, RTC, keyboard, mouse, FPU, PSG and RNG.");
+        ImGui::TextWrapped("%s", tr("Runs programs for the IST processors with the PC48 "
+                                    "peripherals: video, disk, timer, RTC, keyboard, mouse, FPU, PSG and RNG."));
         ImGui::Separator();
         ImGui::Text("Copyright (C) 2026 TheCawa <vos80584@gmail.com>");
-        ImGui::Text("License: GNU General Public License v3.0 (GPL-3.0)");
+        ImGui::TextUnformatted(tr("License: GNU General Public License v3.0 (GPL-3.0)"));
         ImGui::Spacing();
 
-        if (ImGui::Button("Source code", ImVec2(120, 0))) {
+        if (ImGui::Button(tr("Source code"), ImVec2(120, 0))) {
             emu_open_url("https://github.com/TheCawa/IST/");
         }
         ImGui::SameLine();
-        if (ImGui::Button("Bug tracker", ImVec2(120, 0))) {
+        if (ImGui::Button(tr("Bug tracker"), ImVec2(120, 0))) {
             emu_open_url("https://github.com/TheCawa/IST/issues/");
         }
         ImGui::SameLine();
-        if (ImGui::Button("Documentation", ImVec2(130, 0))) {
+        if (ImGui::Button(tr("Documentation"), ImVec2(130, 0))) {
             emu_open_url("https://thecawa.github.io/IST/");
         }
 
         ImGui::Spacing();
-        ImGui::TextDisabled("Third-party libraries:");
+        ImGui::TextDisabled("%s", tr("Third-party libraries:"));
         ImGui::BulletText("SDL2 - zlib license");
         ImGui::BulletText("Dear ImGui - MIT license");
         ImGui::BulletText("stb_truetype, stb_textedit, stb_rectpack (inside ImGui) - MIT / public domain");
         ImGui::Spacing();
-        if (ImGui::Button("Close", ImVec2(120, 0))) {
+        if (ImGui::Button(tr("Close"), ImVec2(120, 0))) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -2060,28 +2292,28 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
     // --- Load ROM modal ---
     if (g_open_load_popup) {
-        ImGui::OpenPopup("Load ROM");
+        ImGui::OpenPopup(tr("Load ROM"));
         g_open_load_popup = false;
     }
-    if (ImGui::BeginPopupModal("Load ROM", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("File: %s", g_rom_path);
-        ImGui::InputText("Load address", g_load_addr_buf, sizeof(g_load_addr_buf));
+    if (ImGui::BeginPopupModal(tr("Load ROM"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text(tr("File: %s"), g_rom_path);
+        ImGui::InputText(tr("Load address"), g_load_addr_buf, sizeof(g_load_addr_buf));
         {
             uint32_t user_ram = cpu->backend ? cpu->backend->user_ram_start : 0x00060000;
             char hint[128];
-            snprintf(hint, sizeof(hint), "User programs load at 0x%08X+; BIOS is loaded automatically.", user_ram);
+            snprintf(hint, sizeof(hint), tr("User programs load at 0x%08X+; BIOS is loaded automatically."), user_ram);
             ImGui::TextDisabled("%s", hint);
         }
         if (g_load_error[0] != '\0') {
             ImGui::TextColored(emu_error_color(), "%s", g_load_error);
         }
-        if (ImGui::Button("Load", ImVec2(120, 0))) {
+        if (ImGui::Button(tr("Load"), ImVec2(120, 0))) {
             uint32_t addr = (uint32_t)strtoul(g_load_addr_buf, nullptr, 0);
             uint32_t user_ram = cpu->backend ? cpu->backend->user_ram_start : 0x00060000;
             // 0x00000000 is allowed as an explicit BIOS/ROM override.
             if (addr != 0x00000000 && addr < user_ram) {
                 snprintf(g_load_error, sizeof(g_load_error),
-                         "Address below 0x%08X is reserved for system ROM/MMIO/VRAM window (except 0x00000000 for ROM override).", user_ram);
+                         tr("Address below 0x%08X is reserved for system ROM/MMIO/VRAM window (except 0x00000000 for ROM override)."), user_ram);
             } else if (cpu_load_file(cpu, g_rom_path, addr) == 0) {
                 // Set execution entry point: ROM override starts at 0,
                 // user programs start at their load address.
@@ -2098,11 +2330,11 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 ImGui::CloseCurrentPopup();
                 g_load_error[0] = '\0';
             } else {
-                snprintf(g_load_error, sizeof(g_load_error), "Failed to load file!");
+                snprintf(g_load_error, sizeof(g_load_error), "%s", tr("Failed to load file!"));
             }
         }
         ImGui::SameLine();
-        if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+        if (ImGui::Button(tr("Cancel"), ImVec2(120, 0))) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -2110,44 +2342,52 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
     // --- Settings window (HELP > Preferences...) ---
     if (g_open_settings) {
+        static char settings_title[256];
         ImGui::SetNextWindowSize(ImVec2(480, 0), ImGuiCond_FirstUseEver);
-        if (ImGui::Begin("Settings", &g_open_settings, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::Text("Language");
-            const char* language_names[] = { "English" };
+        if (ImGui::Begin(emu_tr_id(settings_title, sizeof(settings_title), "Settings"),
+                         &g_open_settings, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextUnformatted(tr("Language"));
+            const char* current_language = i18n_language_name(g_language);
             ImGui::SetNextItemWidth(220.0f);
-            if (ImGui::BeginCombo("##language", language_names[0])) {
-                if (ImGui::Selectable(language_names[0], true)) {
-                    g_language = 0;
+            if (ImGui::BeginCombo("##language", current_language)) {
+                for (int i = 0; i < i18n_language_count(); i++) {
+                    bool selected = (i == g_language);
+                    if (ImGui::Selectable(i18n_language_name(i), selected)) {
+                        g_language = i;
+                        i18n_set_language(g_language);
+                        g_font_reload = true;
+                    }
+                    if (selected) ImGui::SetItemDefaultFocus();
                 }
                 ImGui::EndCombo();
             }
-            ImGui::TextDisabled("More languages are planned (#24).");
 
             ImGui::Separator();
-            ImGui::Text("Discord Rich Presence");
-            if (ImGui::Checkbox("Show what I'm playing in Discord", &g_discord_enabled)) {
+            ImGui::TextUnformatted(tr("Discord Rich Presence"));
+            if (ImGui::Checkbox(tr("Show what I'm playing in Discord"), &g_discord_enabled)) {
                 discord_rpc_set_enabled(g_discord_enabled);
             }
-            ImGui::TextDisabled("Status: %s", discord_rpc_status());
+            ImGui::TextDisabled(tr("Status: %s"), discord_rpc_status());
             if (g_discord_enabled && !discord_rpc_is_available()) {
-                ImGui::TextDisabled("discord_partner_sdk.dll must be next to emulator.exe.");
+                ImGui::TextDisabled("%s", tr("discord_partner_sdk.dll must be next to emulator.exe."));
             }
 
             ImGui::Separator();
-            ImGui::Text("Updates");
-            ImGui::BeginDisabled();
-            bool check_updates = g_check_updates;
-            ImGui::Checkbox("Check for updates on start", &check_updates);
-            ImGui::EndDisabled();
-            ImGui::SameLine();
-            ImGui::TextDisabled("(not implemented yet, #28)");
+            ImGui::TextUnformatted(tr("Updates"));
+            if (ImGui::Checkbox(tr("Check for updates on start"), &g_check_updates)) {
+                emulator_save_current_config(cpu);
+            }
+            if (ImGui::Button(tr("Check for updates..."))) {
+                g_open_updates = true;
+                updater_check_async();
+            }
 
             ImGui::Separator();
-            ImGui::Text("Appearance");
-            const char* theme_names[] = { "Light", "Dark (VS Code)" };
+            ImGui::TextUnformatted(tr("Appearance"));
+            const char* theme_names[] = { tr("Light"), tr("Dark (VS Code)") };
             int theme_idx = (g_theme == EMU_THEME_DARK) ? 1 : 0;
             ImGui::SetNextItemWidth(220.0f);
-            if (ImGui::BeginCombo("Theme", theme_names[theme_idx])) {
+            if (ImGui::BeginCombo(tr("Theme"), theme_names[theme_idx])) {
                 for (int i = 0; i < 2; i++) {
                     bool selected = (i == theme_idx);
                     if (ImGui::Selectable(theme_names[i], selected)) {
@@ -2160,12 +2400,87 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             }
 
             ImGui::Separator();
-            if (ImGui::Button("Save settings", ImVec2(140, 0))) {
+            if (ImGui::Button(tr("Save settings"), ImVec2(140, 0))) {
                 emulator_save_current_config(cpu);
             }
             ImGui::SameLine();
-            if (ImGui::Button("Close", ImVec2(100, 0))) {
+            if (ImGui::Button(tr("Close"), ImVec2(100, 0))) {
                 g_open_settings = false;
+            }
+        }
+        ImGui::End();
+    }
+
+    // --- Update window (HELP > Check for updates..., or a background result) ---
+    // A normal window, not a modal popup: the close button in the title always
+    // works, so the user can never get stuck in the update dialog.
+    if (g_open_updates) {
+        g_open_updates = false;
+        g_updates_window = true;
+    }
+    if (g_updates_window) {
+        const ImGuiIO& io = ImGui::GetIO();
+        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
+                                ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        static char updates_title[256];
+        ImGui::SetNextWindowSize(ImVec2(400, 0), ImGuiCond_Appearing);
+        // No resize: the dialog has a fixed width and auto height.
+        if (ImGui::Begin(emu_tr_id(updates_title, sizeof(updates_title), "Check for updates"),
+                         &g_updates_window,
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize |
+                             ImGuiWindowFlags_AlwaysAutoResize)) {
+            UpdateStatus status = updater_status();
+
+            ImGui::Text(tr("Current version: %s"), IST_VERSION);
+            ImGui::Spacing();
+
+            if (status == UpdateStatus::Idle || status == UpdateStatus::Checking) {
+                ImGui::TextUnformatted(tr("Checking for updates..."));
+            } else if (status == UpdateStatus::UpToDate) {
+                ImGui::Text(tr("You have the latest version (%s)."), updater_latest_version());
+            } else if (status == UpdateStatus::Available) {
+                ImGui::Text(tr("Version %s is available. You have %s."),
+                            updater_latest_version(), IST_VERSION);
+                if (ImGui::Button(tr("Update now"), ImVec2(140, 0))) {
+                    updater_download_async();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(tr("Later"), ImVec2(100, 0))) {
+                    g_updates_window = false;
+                }
+            } else if (status == UpdateStatus::Downloading) {
+                ImGui::TextUnformatted(tr("Downloading update..."));
+            } else if (status == UpdateStatus::Ready) {
+                ImGui::TextUnformatted(tr("Update downloaded. Restart the emulator to apply it."));
+                if (ImGui::Button(tr("Restart now"), ImVec2(160, 0))) {
+                    emulator_save_current_config(cpu);
+                    if (updater_apply_and_restart()) {
+                        emulator_shutdown();
+                        exit(0);
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(tr("Later"), ImVec2(100, 0))) {
+                    g_updates_window = false;
+                }
+            } else if (status == UpdateStatus::Error) {
+                ImGui::TextColored(emu_error_color(), tr("Update error: %s"),
+                                   updater_status_detail());
+                if (ImGui::Button(tr("Retry"), ImVec2(120, 0))) {
+                    updater_check_async();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(tr("Close"), ImVec2(100, 0))) {
+                    g_updates_window = false;
+                }
+            }
+
+            // Keep the dialog open while the worker reports progress.
+            if (status == UpdateStatus::Idle || status == UpdateStatus::Checking ||
+                status == UpdateStatus::Downloading) {
+                if (ImGui::Button(tr("Later"), ImVec2(100, 0))) {
+                    g_updates_window = false;
+                }
             }
         }
         ImGui::End();
@@ -2178,10 +2493,10 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
     // --- LEFT PANEL: screen ---
     ImGui::BeginChild("ScreenPanel", ImVec2((float)(display_w + 30), 0), true);
-    ImGui::Text("SCREEN (%s)", g_vc ? g_vc->description : "none");
+    ImGui::Text(tr("SCREEN (%s)"), g_vc ? g_vc->description : tr("none"));
     ImGui::Separator();
     ImGui::SetNextItemWidth(150.0f);
-    ImGui::SliderFloat("Zoom", &g_display_scale, 0.5f, 3.0f, "%.1fx");
+    ImGui::SliderFloat(tr("Zoom"), &g_display_scale, 0.5f, 3.0f, "%.1fx");
     ImGui::Separator();
     if (screen_tex) {
         ImVec2 image_size = emu_screen_size((float)display_w, (float)display_h);
@@ -2190,7 +2505,7 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             emulator_capture_input();
         }
     } else {
-        ImGui::Text("No video card initialized.");
+        ImGui::TextUnformatted(tr("No video card initialized."));
     }
     ImGui::EndChild();
     ImGui::SameLine();
@@ -2200,21 +2515,22 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
 
     if (ImGui::BeginTabBar("TabsContainer")) {
 
-        if (ImGui::BeginTabItem("CPU STATE")) {
+        static char tab_cpu_title[256];
+        if (ImGui::BeginTabItem(emu_tr_id(tab_cpu_title, sizeof(tab_cpu_title), "CPU STATE"))) {
             ImGui::Spacing();
 
             // CPU control buttons
             if (g_cpu_running) {
-                if (ImGui::Button("Pause", ImVec2(80, 0))) g_cpu_running = false;
+                if (ImGui::Button(tr("Pause"), ImVec2(80, 0))) g_cpu_running = false;
             } else {
-                if (ImGui::Button("Run", ImVec2(80, 0))) g_cpu_running = true;
+                if (ImGui::Button(tr("Run"), ImVec2(80, 0))) g_cpu_running = true;
             }
             ImGui::SameLine();
-            if (ImGui::Button("Step", ImVec2(80, 0))) g_step_requested = true;
+            if (ImGui::Button(tr("Step"), ImVec2(80, 0))) g_step_requested = true;
             ImGui::SameLine();
-            if (ImGui::Button("Reset", ImVec2(80, 0))) { emulator_reset_cpu(cpu, memory, vram); g_cpu_running = true; }
-            ImGui::SameLine();
-            ImGui::Text("Status: %s", cpu->halted ? "HALTED" : (g_cpu_running ? "RUNNING" : "PAUSED"));
+            if (ImGui::Button(tr("Reset"), ImVec2(80, 0))) { emulator_reset_cpu(cpu, memory, vram); g_cpu_running = true; }
+            // Own line: long translated words do not fit next to the buttons.
+            ImGui::Text(tr("Status: %s"), cpu->halted ? tr("HALTED") : (g_cpu_running ? tr("RUNNING") : tr("PAUSED")));
 
             ImGui::Separator();
 
@@ -2244,8 +2560,8 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 ImGui::Text("SP = %08X", (unsigned int)cpu_get_reg(cpu, cpu->backend->sp_register));
             }
             ImGui::Spacing();
-            ImGui::Text("Halted = %s", cpu->halted ? "YES" : "NO");
-            ImGui::Text("IRQ    = %s", cpu->irq_enabled ? "ON" : "OFF");
+            ImGui::Text(tr("Halted = %s"), cpu->halted ? tr("YES") : tr("NO"));
+            ImGui::Text(tr("IRQ    = %s"), cpu->irq_enabled ? tr("ON") : tr("OFF"));
 
             ImGui::EndTabItem();
         }
@@ -2256,7 +2572,8 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("MEMORY DUMP")) {
+        static char tab_mem_title[256];
+        if (ImGui::BeginTabItem(emu_tr_id(tab_mem_title, sizeof(tab_mem_title), "MEMORY DUMP"))) {
             static char mem_addr_buf[32] = "0x00000000";
             static uint32_t dump_addr = 0;
             static uint32_t edit_addr = 0xFFFFFFFF;
@@ -2265,10 +2582,10 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
             const uint32_t page_size = 256;
 
             ImGui::SetNextItemWidth(90.0f);
-            ImGui::InputText("Address", mem_addr_buf, sizeof(mem_addr_buf),
+            ImGui::InputText(tr("Address"), mem_addr_buf, sizeof(mem_addr_buf),
                              ImGuiInputTextFlags_CharsHexadecimal | ImGuiInputTextFlags_CharsUppercase);
             ImGui::SameLine();
-            if (ImGui::Button("Go")) {
+            if (ImGui::Button(tr("Go"))) {
                 dump_addr = (uint32_t)strtoul(mem_addr_buf, nullptr, 0);
             }
             ImGui::SameLine();
@@ -2287,19 +2604,19 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 snprintf(mem_addr_buf, sizeof(mem_addr_buf), "0x%08X", dump_addr);
             }
             ImGui::SameLine();
-            if (ImGui::Button("VBUFFER")) {
+            if (ImGui::Button(tr("VBUFFER"))) {
                 dump_addr = cpu->backend->vbuffer_base;
                 snprintf(mem_addr_buf, sizeof(mem_addr_buf), "0x%08X", dump_addr);
             }
             ImGui::SameLine();
-            if (ImGui::Button("USER RAM")) {
+            if (ImGui::Button(tr("USER RAM"))) {
                 dump_addr = cpu->backend ? cpu->backend->user_ram_start : 0x00060000;
                 snprintf(mem_addr_buf, sizeof(mem_addr_buf), "0x%08X", dump_addr);
             }
             ImGui::Separator();
 
             if (ImGui::BeginTable("MemDumpTable", 18, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit)) {
-                ImGui::TableSetupColumn("Addr", ImGuiTableColumnFlags_WidthFixed, 75.0f);
+                ImGui::TableSetupColumn(tr("Addr"), ImGuiTableColumnFlags_WidthFixed, 75.0f);
                 for (int i = 0; i < 16; i++) {
                     char col_name[4];
                     snprintf(col_name, sizeof(col_name), "%X", i);
@@ -2384,20 +2701,23 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
     }
 
     ImGui::Separator();
-    ImGui::Text("CPU clock:");
+    ImGui::TextUnformatted(tr("CPU clock:"));
     ImGui::SameLine();
-    ImGui::TextColored(ImVec4(0.0f, 0.7f, 0.0f, 1.0f), "%d steps/s", g_steps_last_second);
+    ImGui::TextColored(ImVec4(0.0f, 0.7f, 0.0f, 1.0f), tr("%d steps/s"), g_steps_last_second);
 
     ImGui::EndChild();
     ImGui::End();
 
+    emu_render_toast();
     ImGui::Render();
     const ImVec4 bg = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
     SDL_SetRenderDrawColor(renderer,
         (Uint8)(bg.x * 255.0f), (Uint8)(bg.y * 255.0f), (Uint8)(bg.z * 255.0f), 255);
     SDL_RenderClear(renderer);
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
+    emu_process_screenshot(renderer);
     SDL_RenderPresent(renderer);
+    g_rendering = false;
 }
 
 // Map a physical SDL scancode + modifier state to an ASCII byte (shift/caps aware).
@@ -2434,15 +2754,6 @@ static void emu_update_modifiers(Cpu* cpu, SDL_Event* e) {
     if (mod & KMOD_GUI)   m |= KBD_MOD_WIN;
     if (cpu->kbd_tab_down) m |= KBD_MOD_TAB;
     input_set_modifiers(cpu, m);
-}
-
-// Feed a SDL key event into the emulated keyboard (scancode aware).
-static void emu_handle_key_event(Cpu* cpu, SDL_Event* e) {
-    emu_update_modifiers(cpu, e);
-    if (e->type != SDL_KEYDOWN || e->key.repeat) return;
-    char c = emu_key_ascii(e->key.keysym.scancode, e->key.keysym.mod);
-    if (!c) return;
-    input_feed_key_ex(cpu, c, emu_key_scancode(e->key.keysym.scancode));
 }
 
 bool emulator_handle_events(Cpu* cpu) {
@@ -2504,6 +2815,7 @@ bool emulator_handle_events(Cpu* cpu) {
 }
 
 void emulator_shutdown() {
+    updater_shutdown();
     discord_rpc_shutdown();
     psg_audio_shutdown();
 

@@ -1,5 +1,5 @@
 ; ===========================
-; CBIOS v0.3.1 - Cawa's BIOS
+; CBIOS v0.3.2 - Cawa's BIOS
 ; ===========================
 
 .org 0x000000
@@ -7,13 +7,33 @@
 
 .text
 
-init:
+; BIOS standard header (cpu/i80148/Standards.txt):
+;   0x08 - BiosMan, 0x0C - BiosVer, 0x10 - BiosStr (32 bytes),
+;   0x30 - rd_disk, 0x34 - wr_disk.
+preinit:
     CLI
+    JMP init
+    NOP
+
+biosman: .dd 0x000CB105
+biosver: .dd 0x00030002
+biosstr: .db "CBIOS v0.3.2", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+rdsec:   .dd read_disk
+wrsec:   .dd write_disk
+
+init:
+    LDI.DW IX, 0x00020019
+    LDI.B XL1, 0x05
+    STR.B XL1, [IX]
+    LDI.B XL1, 0x03
+    STR.B XL1, [IX]
+    LDI.B XL1, 0x07
+    STR.B XL1, [IX+2]
+    STR.B R0, [IX+1]
+    LDI.B XL1, 0x01
+    STR.B XL1, [IX]
     LDI.DW SP, 0x0004FF00
     LDI.DW BP, 0x00047F80
-
-    LDI.B XL1, 0x01
-    STR.B XL1, [0x00020019]
 
     CALL main
     HALT
@@ -109,7 +129,9 @@ cbios_delay:
 
     LDI.B XL1, 0x01
     STR.B XL1, [0x00020019]
-    JMA 0x00060000
+    ; BIOS standard: the boot sector starts with an 8-byte signature, so
+    ; control goes to 0x00060008.
+    JMA 0x00060008
 
 disk_read_error:
     LDI.B XL1, 0x0A
@@ -1819,7 +1841,7 @@ ch_dlj: .db 0xCC  ; ╠
 ch_drj: .db 0xB9  ; ╣
 ch_dc:  .db 0xCE  ; ╬
 
-msg_init:             .db "Init CBIOS v0.3", 0
+msg_init:             .db "Init CBIOS v0.3.2", 0
 msg_ram:              .db "RAM:", 0
 msg_kb:               .db "KB", 0
 msg_loading:          .db "Starting system disk . . .", 0
@@ -1849,7 +1871,7 @@ msg_desc_save:        .db "Save changes and exit setup.", 0
 msg_desc_exit:        .db "Discard changes and exit setup.", 0
 msg_info_title:       .db "System Information", 0
 msg_info_line1:       .db "CPU: i80148", 0
-msg_info_line2:       .db "BIOS: CBIOS v0.3", 0
+msg_info_line2:       .db "BIOS: CBIOS v0.3.2", 0
 msg_press_any_key:    .db "Press any key...", 0
 msg_placeholder_title:.db "Not implemented yet", 0
 msg_disk_error:       .db "Disk read error!", 0

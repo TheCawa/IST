@@ -57,8 +57,26 @@ void charmap_preload(Cpu* cpu) {
     }
 }
 
+void charmap_reset_regs(Cpu* cpu) {
+    if (!cpu) return;
+    cpu->vc_charmap_base88 = CHARMAP0_ADDR;
+    cpu->vc_charmap_base816 = CHARMAP1_ADDR;
+}
+
+uint32_t charmap_base_for_height(Cpu* cpu, int glyph_h) {
+    uint32_t base;
+    if (glyph_h == 8) {
+        base = cpu ? cpu->vc_charmap_base88 : 0;
+        if (base == 0) base = CHARMAP0_ADDR;
+    } else {
+        base = cpu ? cpu->vc_charmap_base816 : 0;
+        if (base == 0) base = CHARMAP1_ADDR;
+    }
+    return base;
+}
+
 void charmap_set_regs(Cpu* cpu, int glyph_h) {
     if (!cpu) return;
     cpu->vc_char_res = ((uint32_t)CHARMAP_GLYPH_W << 16) | (uint32_t)(glyph_h & 0xFFFF);
-    cpu->vc_charmap_base = (glyph_h == 8) ? CHARMAP0_ADDR : CHARMAP1_ADDR;
+    cpu->vc_charmap_base = charmap_base_for_height(cpu, glyph_h);
 }

@@ -45,6 +45,8 @@ uint64_t videocard_read_mmio(Cpu* cpu, uint32_t addr, int mode);
 // Write a video card register. Read-only registers ignore the write.
 void videocard_write_mmio(Cpu* cpu, uint32_t addr, uint64_t val, int mode);
 
+extern uint32_t emu_video_ticks(void);
+
 #ifdef __cplusplus
 }
 #endif

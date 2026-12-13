@@ -30,6 +30,8 @@
 #include "videocards.h"
 #include "pit.h"
 #include "discord_rpc.h"
+#include "updater.hpp"
+#include "i18n.hpp"
 #include <windows.h>
 
 static std::string get_exe_dir() {
@@ -88,9 +90,16 @@ int main(int argc, char* argv[]) {
 
     // Restore the last used machine configuration. Command-line arguments below
     // take precedence over the stored values.
+    // Translation files (localization/*.json next to the executable) are needed
+    // before the stored language is applied.
+    i18n_init();
+
     EmulatorConfig config;
     emulator_config_load(&config);
     emulator_apply_config(&config);
+
+    // Remove the backup left by a previous self-update (issue #28).
+    updater_cleanup_old_version();
 
     const VideoCard* vc = nullptr;
     if (config.video_card[0]) vc = videocard_find_by_name(config.video_card);
@@ -238,6 +247,12 @@ int main(int argc, char* argv[]) {
     discord_rpc_init(IST_DISCORD_APP_ID, config.discord_rpc != 0);
     discord_rpc_set_details(backend->description);
     discord_rpc_set_state("Emulating IST hardware");
+
+    // Background update check at startup (issue #28). Results are picked up by
+    // the render loop, which opens the update dialog when one is available.
+    if (config.check_updates) {
+        updater_check_async();
+    }
 
     std::cout << "=== Iprocessor Emulator Started ===\n";
     std::cout << "CPU: " << backend->description << "\n";

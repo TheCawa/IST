@@ -10,6 +10,7 @@
 // ------------------------------------------------------------------------------
 
 #include "videocards.h"
+#include "charmap.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -56,6 +57,8 @@ void videocard_print_list(void) {
 
 bool videocard_is_mmio(uint32_t addr) {
     return addr == VC_CHARMAP_BASE_ADDR ||
+           addr == VC_CHARMAP_BASE88_ADDR ||
+           addr == VC_CHARMAP_BASE816_ADDR ||
            addr == VC_STATUS_ADDR ||
            addr == VC_CHAR_RES_ADDR;
 }
@@ -72,9 +75,11 @@ static uint64_t vc_mode_mask(int mode) {
 uint64_t videocard_read_mmio(Cpu* cpu, uint32_t addr, int mode) {
     uint32_t val = 0;
     switch (addr) {
-        case VC_CHARMAP_BASE_ADDR: val = cpu ? cpu->vc_charmap_base : 0; break;
-        case VC_STATUS_ADDR:       val = cpu ? cpu->vc_status : 0;       break;
-        case VC_CHAR_RES_ADDR:     val = cpu ? cpu->vc_char_res : 0;     break;
+        case VC_CHARMAP_BASE_ADDR:   val = cpu ? cpu->vc_charmap_base : 0;    break;
+        case VC_CHARMAP_BASE88_ADDR: val = cpu ? cpu->vc_charmap_base88 : 0;  break;
+        case VC_CHARMAP_BASE816_ADDR: val = cpu ? cpu->vc_charmap_base816 : 0; break;
+        case VC_STATUS_ADDR:         val = cpu ? cpu->vc_status : 0;          break;
+        case VC_CHAR_RES_ADDR:       val = cpu ? cpu->vc_char_res : 0;        break;
         default: return 0;
     }
     return (uint64_t)val & vc_mode_mask(mode);
@@ -84,10 +89,27 @@ void videocard_write_mmio(Cpu* cpu, uint32_t addr, uint64_t val, int mode) {
     (void)mode;
     if (!cpu) return;
 
+    // Current glyph height selects which map register is active. A mode change
+    // goes through charmap_set_regs(), which copies the matching register into
+    // CHARMAP_BASE, so the two maps follow the video mode automatically.
+    uint32_t glyph_h = cpu->vc_char_res & 0xFFFFu;
+
     if (addr == VC_CHARMAP_BASE_ADDR) {
         // Program may point the text renderer to its own character map.
         cpu->vc_charmap_base = (uint32_t)(val & 0xFFFFFFFFu);
         cpu->screen_dirty = true;
+    } else if (addr == VC_CHARMAP_BASE88_ADDR) {
+        cpu->vc_charmap_base88 = (uint32_t)(val & 0xFFFFFFFFu);
+        if (glyph_h == 8) {
+            cpu->vc_charmap_base = charmap_base_for_height(cpu, 8);
+            cpu->screen_dirty = true;
+        }
+    } else if (addr == VC_CHARMAP_BASE816_ADDR) {
+        cpu->vc_charmap_base816 = (uint32_t)(val & 0xFFFFFFFFu);
+        if (glyph_h == 16) {
+            cpu->vc_charmap_base = charmap_base_for_height(cpu, 16);
+            cpu->screen_dirty = true;
+        }
     }
     // VIDEO_STATUS and CHAR_RES are read-only.
 }

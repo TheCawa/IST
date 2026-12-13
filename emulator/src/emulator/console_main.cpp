@@ -32,6 +32,10 @@
 #include "pit.h"
 #include "term_res.h"
 
+// The video backends use the GUI tick counter for blinking. The console build
+// does not render a video card, so provide a dummy implementation.
+extern "C" uint32_t emu_video_ticks(void) { return 0; }
+
 static std::string get_exe_dir() {
     char buf[MAX_PATH];
     DWORD len = GetModuleFileNameA(nullptr, buf, MAX_PATH);

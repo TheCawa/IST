@@ -296,6 +296,14 @@ def format_label_report(headline, labels, sections, output):
     report.append(f"Output: {output}")
     return '\n'.join(report)
 
+def format_error_report(errors):
+    """Render the collected assembler errors as the final block of output."""
+    width = max([len('Errors')] + [len(message) for message in errors])
+    rule = '=' * width
+    lines = [rule, f' Errors ({len(errors)})', rule]
+    lines.extend(f' {message}' for message in errors)
+    return '\n'.join(lines)
+
 def format_symbol_location(symbol):
     """Render an object-file symbol as 'section+0xOFFSET' or 'extern'."""
     section = symbol.get('section')
@@ -317,6 +325,12 @@ class Assembler:
         self.externs = set()
         self.entry = None
         self.object_mode = False
+        # Errors found while assembling. They are printed only after the build
+        # report, so the report and the error list do not get mixed together.
+        self.errors = []
+
+    def record_error(self, message):
+        self.errors.append(message)
 
     def cur_addr(self):
         return self.addr
@@ -913,7 +927,7 @@ class Assembler:
             mnemonic = base_mnem
 
         if mnemonic not in OPCODES:
-            print(f"Unknown instruction: {mnemonic}")
+            self.record_error(f"Unknown instruction: {mnemonic}")
             return
 
         info = OPCODES[mnemonic]
@@ -1050,11 +1064,11 @@ class Assembler:
             instr_len = 3
         elif t in ['STR', 'LOD']:
             if len(operands) < 2:
-                print(f"Not enough operands for {mnemonic}")
+                self.record_error(f"Not enough operands for {mnemonic}")
                 return
 
             if not (operands[1].startswith('[') and operands[1].endswith(']')):
-                print(f"Error: Address in {mnemonic} must be in brackets: {operands[1]}")
+                self.record_error(f"Address in {mnemonic} must be in brackets: {operands[1]}")
                 return
 
             mode, l = self.get_mem_mode_and_len(operands[1])
@@ -1229,6 +1243,12 @@ def main():
                  ('BSS', len(asm.segments['bss']))],
                 f"{out_file} and {hex_file}",
             ))
+
+        # Errors are always printed after the build report (issue #33).
+        if asm.errors:
+            print()
+            print(format_error_report(asm.errors))
+            sys.exit(1)
     except Exception as e:
         print(f"Error: {e}")
         sys.exit(1)

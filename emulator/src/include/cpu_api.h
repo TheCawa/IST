@@ -173,7 +173,9 @@ struct Cpu {
     uint32_t rng_state;
 
     // Video card registers (MMIO, see docs/architecture/io-ports.md).
-    uint32_t vc_charmap_base;   // CHARMAP_BASE (0x00020014)
+    uint32_t vc_charmap_base;   // CHARMAP_BASE (0x00020014), active character map
+    uint32_t vc_charmap_base88; // CHARMAP_BASE88 (0x00020015), map for 8x8 glyphs
+    uint32_t vc_charmap_base816;// CHARMAP_BASE816 (0x00020016), map for 8x16 glyphs
     uint32_t vc_char_res;       // CHAR_RES (0x0002001E), read-only
     uint8_t  vc_status;         // VIDEO_STATUS (0x0002001D), read-only
 
@@ -205,9 +207,11 @@ size_t cpu_parse_size(const char* s);
 #define CPU_MAX_MEM_SIZE (4ULL * 1024ULL * 1024ULL * 1024ULL)
 
 // Video card registers shared by every card (MMIO, 0x00020000 bank).
-#define VC_CHARMAP_BASE_ADDR 0x00020014u  // R/W, CHARMAP_BASE
-#define VC_STATUS_ADDR       0x0002001Du  // R,   VIDEO_STATUS
-#define VC_CHAR_RES_ADDR     0x0002001Eu  // R,   CHAR_RES
+#define VC_CHARMAP_BASE_ADDR   0x00020014u  // R/W, CHARMAP_BASE (active map)
+#define VC_CHARMAP_BASE88_ADDR 0x00020015u  // R/W, CHARMAP_BASE88 (8x8 glyphs)
+#define VC_CHARMAP_BASE816_ADDR 0x00020016u // R/W, CHARMAP_BASE816 (8x16 glyphs)
+#define VC_STATUS_ADDR         0x0002001Du  // R,   VIDEO_STATUS
+#define VC_CHAR_RES_ADDR       0x0002001Eu  // R,   CHAR_RES
 int  cpu_step(Cpu* cpu);
 int  cpu_load_file(Cpu* cpu, const char* filename, uint32_t load_addr);
 
