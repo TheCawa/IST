@@ -677,6 +677,39 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#9-горячие-клавиши" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Горячие клавиши
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-язык-интерфейса" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Язык интерфейса
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-обновления" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Обновления
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2439,6 +2472,39 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#9-горячие-клавиши" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Горячие клавиши
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-язык-интерфейса" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Язык интерфейса
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-обновления" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Обновления
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2552,7 +2618,8 @@
 <li>образы дисков для каждого привода;</li>
 <li>разрешение, масштаб и цветовая глубина;</li>
 <li>режим скорости CPU;</li>
-<li>громкость PSG.</li>
+<li>громкость PSG;</li>
+<li>язык интерфейса.</li>
 </ul>
 <p>При следующем запуске всё это восстанавливается автоматически. Параметры
 командной строки (<code>--cpu</code>, <code>--vc</code>, <code>--bios</code>, <code>--ram</code>, <code>--vram</code>) имеют приоритет
@@ -2565,6 +2632,79 @@
 </code></pre></div>
 <p>Если запуск не удался, эмулятор показывает окно с текстом ошибки.</p>
 <p>Полный список параметров: <a href="../command-line/">Параметры командной строки</a>.</p>
+<h2 id="9-горячие-клавиши">9. Горячие клавиши<a class="headerlink" href="#9-горячие-клавиши" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Клавиши</th>
+<th>Действие</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F12</td>
+<td>Копировать снимок окна в буфер обмена</td>
+</tr>
+<tr>
+<td>Ctrl+F12</td>
+<td>Сохранить снимок окна в файл PNG</td>
+</tr>
+<tr>
+<td>Ctrl+Alt+F</td>
+<td>Полный экран</td>
+</tr>
+<tr>
+<td>Ctrl+Alt+G</td>
+<td>Отпустить захват клавиатуры и мыши</td>
+</tr>
+<tr>
+<td>Ctrl+Alt+Shift+P</td>
+<td>Пауза / продолжить</td>
+</tr>
+<tr>
+<td>Ctrl+Alt+Shift+S</td>
+<td>Один шаг</td>
+</tr>
+<tr>
+<td>Ctrl+Alt+Shift+R</td>
+<td>Сброс процессора</td>
+</tr>
+</tbody>
+</table>
+<p>Снимки окна отдельного пункта в меню не имеют: только эти клавиши.</p>
+<p>Щелчок по экрану включает захват: клавиши и мышь уходят в эмулируемую машину.
+Вернуть управление окну можно клавишами Ctrl+Alt+G или сменой фокуса окна.</p>
+<h2 id="10-язык-интерфейса">10. Язык интерфейса<a class="headerlink" href="#10-язык-интерфейса" title="Permanent link">&para;</a></h2>
+<p>Откройте <strong>HELP → Preferences...</strong> и выберите язык в списке <strong>Language</strong>.</p>
+<p>Переводы не встроены в программу. Каждый язык лежит отдельным файлом в папке
+<code>localization</code> рядом с <code>emulator.exe</code>:</p>
+<ul>
+<li><code>en.json</code> - английский;</li>
+<li><code>ru.json</code> - русский;</li>
+<li><code>uk.json</code> - украинский;</li>
+<li><code>es.json</code> - испанский.</li>
+</ul>
+<p>Формат файла:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Русский&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">&quot;strings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="nt">&quot;Open ROM...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Открыть ROM...&quot;</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">}</span>
+</code></pre></div>
+<p>Ключ - английский текст из программы, значение - перевод. Если ключа нет,
+показывается английский текст. Выбранный язык сохраняется в <code>emulator.cfg</code>.</p>
+<h2 id="11-обновления">11. Обновления<a class="headerlink" href="#11-обновления" title="Permanent link">&para;</a></h2>
+<p><strong>HELP → Check for updates...</strong> запускает проверку версии. Эмулятор читает
+<code>IST_VERSION</code> из <code>emulator/src/include/emulator.hpp</code> в ветке <code>main</code> и сравнивает
+её с версией запущенной программы.</p>
+<ul>
+<li>Если версия в репозитории новее, появляется кнопка <strong>Update now</strong>.</li>
+<li>Она скачивает <code>emulator/dist/emulator.exe</code> рядом с программой.</li>
+<li>Кнопка <strong>Restart now</strong> заменяет <code>emulator.exe</code> и запускает новую версию.</li>
+</ul>
+<p>Обновляется только сам <code>emulator.exe</code>. Файлы <code>localization</code>, <code>fonts</code> и <code>bios</code>
+остаются на месте.</p>
 
 
 

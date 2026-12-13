@@ -695,6 +695,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#обновление-эмулятора" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Обновление эмулятора
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2424,6 +2435,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#обновление-эмулятора" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Обновление эмулятора
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2664,11 +2686,11 @@ MMIO и окно VRAM. Эмулятор покажет окно ошибки.</p
 </tr>
 <tr>
 <td><code>language</code></td>
-<td>Язык интерфейса: <code>0</code> — English (пока единственный).</td>
+<td>Язык интерфейса: <code>0</code> — English, <code>1</code> — Русский, <code>2</code> — Українська, <code>3</code> — Español.</td>
 </tr>
 <tr>
 <td><code>check_updates</code></td>
-<td><code>1</code> — проверять обновления при запуске (заготовка для #28).</td>
+<td><code>1</code> — проверять обновления эмулятора при запуске.</td>
 </tr>
 <tr>
 <td><code>speed_mode</code></td>
@@ -2705,6 +2727,16 @@ Presence работает без дополнительной настройки
 запущен. Если ID не задан, эмулятор просто не подключается к Discord.
 <code>discord_partner_sdk.dll</code> должен лежать рядом с <code>emulator.exe</code> (при сборке он
 копируется туда автоматически).</p>
+<h3 id="обновление-эмулятора">Обновление эмулятора<a class="headerlink" href="#обновление-эмулятора" title="Permanent link">&para;</a></h3>
+<p>Эмулятор умеет обновлять сам себя, не затрагивая остальной репозиторий. Проверка
+запускается в фоне при старте (<code>check_updates=1</code>) или вручную через
+<strong>Справка → Проверить обновления...</strong>. Версия читается из
+<code>emulator/src/include/emulator.hpp</code> в ветке <code>main</code>, а новый <code>emulator.exe</code> — из
+<code>emulator/dist</code>.</p>
+<p>При обновлении текущий файл переименовывается в <code>emulator.old.exe</code>, на его
+место кладётся загруженный <code>emulator.exe</code>, и эмулятор перезапускается. Резервная
+копия удаляется при следующем запуске. Обновляется только <code>emulator.exe</code>;
+<code>SDL2.dll</code> и <code>discord_partner_sdk.dll</code> остаются прежними.</p>
 <p>Консольная версия <code>console_emu.exe</code> всегда работает в консоли. Параметр
 <code>--console</code> ей не нужен.</p>
 
