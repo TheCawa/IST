@@ -254,7 +254,7 @@ int main(int argc, char* argv[]) {
         updater_check_async();
     }
 
-    std::cout << "=== Iprocessor Emulator Started ===\n";
+    std::cout << "=== IST Emulator Started ===\n";
     std::cout << "CPU: " << backend->description << "\n";
     std::cout << "Video card: " << vc->name << " - " << vc->description << "\n";
 

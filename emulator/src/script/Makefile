@@ -17,7 +17,7 @@ CC      = gcc
 CXX     = g++
 CFLAGS  = -Wall -Wextra -std=c11 -I$(SRC_DIR)/include -I"$(SDL_INC_PATH)"
 CXXFLAGS= -Wall -Wextra -std=c++17 -I$(SRC_DIR)/include -I"$(SDL_INC_PATH)"
-LDFLAGS = -L"$(SDL_LIB_PATH)" -static -static-libgcc -static-libstdc++ -lmingw32 -lSDL2main -Wl,-Bdynamic -lSDL2 -lcomdlg32 -Wl,-Bstatic -lwinhttp
+LDFLAGS = -L"$(SDL_LIB_PATH)" -static -static-libgcc -static-libstdc++ -lmingw32 -lSDL2main -Wl,-Bdynamic -lSDL2 -lcomdlg32 -Wl,-Bstatic -lwinhttp -lbcrypt
 
 TARGET_NAME = emulator.exe
 TARGET      = $(DIST_DIR)/$(TARGET_NAME)
@@ -61,6 +61,9 @@ LOCALIZATION_DST = $(DIST_DIR)/localization
 FONTS_SRC = $(SRC_DIR)/assets/fonts
 FONTS_DST = $(DIST_DIR)/fonts
 
+PYTHON          ?= python
+MANIFEST_SCRIPT  = $(SRC_DIR)/script/gen_manifest.py
+
 # ==================== OUTPUT MODE ====================
 # Default: one line per file. `make V=1` shows full command lines.
 ifeq ($(V),1)
@@ -83,9 +86,9 @@ _UNUSED := $(foreach d,$(OBJ_DIRS) $(DIST_DIR),\
 endif
 
 # ==================== RULES ====================
-.PHONY: all console clean run deploy_dlls deploy_bios deploy_localization deploy_fonts help
+.PHONY: all console clean run deploy_dlls deploy_bios deploy_localization deploy_fonts help manifest
 
-all: $(TARGET) deploy_dlls deploy_bios deploy_localization deploy_fonts
+all: $(TARGET) deploy_dlls deploy_bios deploy_localization deploy_fonts manifest
 	@echo.
 	@echo [DONE] $(TARGET)
 	@echo.
@@ -171,6 +174,14 @@ deploy_fonts:
 	    xcopy /E /I /Y /Q /D "$(subst /,\,$(FONTS_SRC))" "$(subst /,\,$(FONTS_DST))" >nul \
 	) else ( \
 	    echo [WARN] Fonts folder not found: $(FONTS_SRC) \
+	)
+
+manifest: $(TARGET) deploy_dlls deploy_bios deploy_localization deploy_fonts
+	@$(PYTHON) --version >nul 2>&1 && ( \
+	    echo [MANIFEST] Generating update.txt & \
+	    $(PYTHON) "$(subst /,\,$(MANIFEST_SCRIPT))" "$(subst /,\,$(DIST_DIR))" "$(subst /,\,$(SRC_DIR)/include/emulator.hpp)" \
+	) || ( \
+	    echo [WARN] Python not found - update.txt not generated \
 	)
 
 # ---------- Directories (backstop after `make clean`) ----------

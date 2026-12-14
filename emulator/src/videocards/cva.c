@@ -277,6 +277,8 @@ static inline void default_draw_cursor_px(uint32_t* pixels, int stride, int w, i
 
 static void default_update_term_res(Cpu* cpu) {
     term_res_update(cpu);
+    uint8_t id = default_get_mode_id(cpu);
+    cpu->vc_status = default_find_mode(id) ? 0 : VIDEO_STATUS_MODE_INVALID;
 }
 
 static void default_reset(Cpu* cpu) {

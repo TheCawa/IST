@@ -36,7 +36,7 @@ static void i80148_render_reg_pair(const char* name1, uint32_t val1,
     ImGui::TableNextColumn();
     ImGui::Text("%s = %08X", name1, val1);
     ImGui::TableNextColumn();
-    ImGui::Text("%s = %08X", name2, val2);
+    if (name2 && name2[0]) ImGui::Text("%s = %08X", name2, val2);
 }
 
 extern "C" void i80148_render_state(Cpu* cpu) {

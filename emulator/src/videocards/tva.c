@@ -36,6 +36,7 @@
 #define DEFAULT_FONT_H FONT8X16_HEIGHT
 #define DEFAULT_WIDTH (DEFAULT_COLS * DEFAULT_FONT_W) // 640
 #define DEFAULT_HEIGHT (DEFAULT_ROWS * DEFAULT_FONT_H) // 400
+#define TVA_VC_MODE_ADDR 0x0002001Au
 
 // 16-color VGA palette (ARGB)
 static const uint32_t default_text_palette[16] = {
@@ -53,6 +54,12 @@ static int default_text_charmap_loaded = 0;
 static inline uint32_t default_text_get_color(uint8_t attr, int is_fg) {
     uint8_t idx = is_fg ? (attr & 0x0F) : ((attr >> 4) & 0x0F);
     return default_text_palette[idx];
+}
+
+static uint8_t default_text_mode_id(Cpu* cpu) {
+    if (cpu && cpu->mem && TVA_VC_MODE_ADDR < cpu->mem_size)
+        return cpu->mem[TVA_VC_MODE_ADDR];
+    return 0x00;
 }
 
 static int default_text_init(SDL_Renderer* renderer) {
@@ -85,7 +92,7 @@ static void default_text_update_term_res(Cpu* cpu) {
 
     // TVA always uses 8x16 glyphs from charmap1.
     charmap_set_regs(cpu, 16);
-    cpu->vc_status = 0;
+    cpu->vc_status = (default_text_mode_id(cpu) == 0x00) ? 0 : VIDEO_STATUS_MODE_INVALID;
 }
 
 static void default_text_reset(Cpu* cpu) {
@@ -117,7 +124,7 @@ static void default_text_update(Cpu* cpu) {
         charmap_reset_regs(cpu);
         default_text_charmap_loaded = 1;
         charmap_set_regs(cpu, 16);
-        cpu->vc_status       = 0;
+        cpu->vc_status = (default_text_mode_id(cpu) == 0x00) ? 0 : VIDEO_STATUS_MODE_INVALID;
         cpu->screen_dirty    = 1;
     }
 

@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------
-//          updater.hpp - Emulator auto-update (issue #28)
+//          updater.hpp - Emulator auto-update
 //
 //  Copyright (C) 2026  TheCawa <vos80584@gmail.com>
 // ------------------------------------------------------------------------------
@@ -27,33 +27,15 @@ enum class UpdateStatus {
     Error
 };
 
-// Delete the backup file left by a previous self-update.
-void updater_cleanup_old_version(void);
-
-// Start a background version check (no-op while a check/download is running).
 void updater_check_async(void);
-
-// Start downloading the available update (requires status Available).
 void updater_download_async(void);
-
-// Join a finished worker thread. Call once per frame from the GUI thread.
 void updater_poll(void);
-
-// Wait for a running worker before shutting down (avoids std::terminate).
 void updater_shutdown(void);
-
-// True on the frame a background check finished with a new result.
 bool updater_consume_new_result(void);
-
 UpdateStatus updater_status(void);
 bool updater_is_busy(void);
-
-// Latest version found in the repository ("" when unknown).
 const char* updater_latest_version(void);
-
-// Error text for UpdateStatus::Error ("" otherwise).
 const char* updater_status_detail(void);
-
-// Replace emulator.exe with the downloaded file and launch it. On success the
-// caller must shut down the current instance and exit.
 bool updater_apply_and_restart(void);
+void updater_cleanup_old_version(void);
+void updater_progress(int* done, int* total); 

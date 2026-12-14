@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------
-//          updater.cpp - Emulator auto-update (issue #28)
+//          updater.cpp - Emulator auto-update
 //
 //  Copyright (C) 2026  TheCawa <vos80584@gmail.com>
 // ------------------------------------------------------------------------------
@@ -24,10 +24,9 @@
 #include "updater.hpp"
 #include "emulator.hpp"
 #include "semver.hpp"
-
 #include <windows.h>
 #include <winhttp.h>
-
+#include <bcrypt.h>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -35,370 +34,266 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 namespace {
 
-const wchar_t* const kRepoHost    = L"raw.githubusercontent.com";
-const wchar_t* const kVersionPath =
-    L"/TheCawa/IST/main/emulator/src/include/emulator.hpp";
-const wchar_t* const kExePath =
-    L"/TheCawa/IST/main/emulator/dist/emulator.exe";
+const wchar_t* kRepoHost     = L"raw.githubusercontent.com";
+const wchar_t* kManifestPath = L"/TheCawa/IST/main/emulator/dist/update.txt";
+const wchar_t* kFileBase     = L"/TheCawa/IST/main/emulator/dist/";
+
+struct ManifestFile { std::string path; unsigned long long size; std::string sha; };
 
 std::thread g_worker;
-std::atomic<bool> g_worker_done{true};
+std::atomic<bool> g_done_flag{true};
 std::atomic<bool> g_new_result{false};
-std::atomic<int> g_status{static_cast<int>(UpdateStatus::Idle)};
+std::atomic<int>  g_status{static_cast<int>(UpdateStatus::Idle)};
+std::atomic<int>  g_prog_done{0};
+std::atomic<int>  g_prog_total{0};
 std::mutex g_mutex;
-std::string g_latest_version;
-std::string g_detail;
+std::string g_version, g_detail;
+std::vector<ManifestFile> g_files;
+std::vector<std::string>  g_staged;
 
-UpdateStatus status_value(void) {
-    return static_cast<UpdateStatus>(g_status.load());
+UpdateStatus status_value() { return static_cast<UpdateStatus>(g_status.load()); }
+void set_status(UpdateStatus s, const std::string& d = std::string()) {
+    std::lock_guard<std::mutex> l(g_mutex); g_detail = d; g_status.store((int)s);
 }
+void set_version(const std::string& v) { std::lock_guard<std::mutex> l(g_mutex); g_version = v; }
 
-void set_status(UpdateStatus status, const std::string& detail = std::string()) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    g_detail = detail;
-    g_status.store(static_cast<int>(status));
+std::string exe_path() {
+    char b[MAX_PATH]; DWORD n = GetModuleFileNameA(nullptr, b, MAX_PATH);
+    return (n == 0 || n >= MAX_PATH) ? std::string() : std::string(b, n);
 }
-
-void set_latest_version(const std::string& version) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    g_latest_version = version;
+std::string exe_dir() {
+    std::string p = exe_path(); size_t s = p.find_last_of("\\/");
+    return s == std::string::npos ? "." : p.substr(0, s);
 }
-
-std::string executable_path(void) {
-    char buf[MAX_PATH];
-    DWORD len = GetModuleFileNameA(nullptr, buf, MAX_PATH);
-    if (len == 0 || len >= MAX_PATH) return std::string();
-    return std::string(buf, len);
+std::string win_path(const std::string& rel) {
+    std::string r = rel; for (char& c : r) if (c == '/') c = '\\';
+    return exe_dir() + "\\" + r;
 }
+void finish() { g_new_result.store(true); g_done_flag.store(true); }
 
-std::string executable_dir(void) {
-    std::string path = executable_path();
-    size_t slash = path.find_last_of("\\/");
-    if (slash == std::string::npos) return std::string(".");
-    return path.substr(0, slash);
-}
-
-void finish_worker(void) {
-    g_new_result.store(true);
-    g_worker_done.store(true);
-}
-
-// -----------------------------------------------------------------------------
-//  WinHTTP helpers
-// -----------------------------------------------------------------------------
-bool http_get(const std::wstring& host, const wchar_t* path,
-              std::string& body, std::string& error) {
-    body.clear();
-    error.clear();
-
-    HINTERNET session = WinHttpOpen(L"IST-Emulator-Updater/1.0",
-                                    WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-                                    WINHTTP_NO_PROXY_NAME,
-                                    WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!session) {
-        error = "WinHttpOpen failed";
-        return false;
-    }
-    WinHttpSetTimeouts(session, 5000, 5000, 5000, 10000);
-
-    HINTERNET connect = WinHttpConnect(session, host.c_str(),
-                                       INTERNET_DEFAULT_HTTPS_PORT, 0);
-    if (!connect) {
-        WinHttpCloseHandle(session);
-        error = "WinHttpConnect failed";
-        return false;
-    }
-
-    HINTERNET request = WinHttpOpenRequest(connect, L"GET", path, nullptr,
-                                           WINHTTP_NO_REFERER,
-                                           WINHTTP_DEFAULT_ACCEPT_TYPES,
-                                           WINHTTP_FLAG_SECURE);
-    if (!request) {
-        WinHttpCloseHandle(connect);
-        WinHttpCloseHandle(session);
-        error = "WinHttpOpenRequest failed";
-        return false;
-    }
-
+bool http_get(const std::wstring& host, const std::wstring& path, std::string& body, std::string& err) {
+    body.clear(); err.clear();
+    HINTERNET s = WinHttpOpen(L"IST-Updater/2.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!s) { err = "WinHttpOpen failed"; return false; }
+    WinHttpSetTimeouts(s, 5000, 5000, 5000, 30000);
+    HINTERNET c = WinHttpConnect(s, host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!c) { WinHttpCloseHandle(s); err = "WinHttpConnect failed"; return false; }
+    HINTERNET r = WinHttpOpenRequest(c, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
+                                     WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+    if (!r) { WinHttpCloseHandle(c); WinHttpCloseHandle(s); err = "WinHttpOpenRequest failed"; return false; }
     bool ok = false;
     do {
-        if (!WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
-                                WINHTTP_NO_REQUEST_DATA, 0, 0, 0)) {
-            error = "WinHttpSendRequest failed";
-            break;
-        }
-        if (!WinHttpReceiveResponse(request, nullptr)) {
-            error = "WinHttpReceiveResponse failed";
-            break;
-        }
-
-        DWORD status = 0;
-        DWORD status_size = sizeof(status);
-        if (!WinHttpQueryHeaders(request,
-                                 WINHTTP_QUERY_STATUS_CODE |
-                                     WINHTTP_QUERY_FLAG_NUMBER,
-                                 WINHTTP_HEADER_NAME_BY_INDEX, &status,
-                                 &status_size, WINHTTP_NO_HEADER_INDEX)) {
-            error = "WinHttpQueryHeaders failed";
-            break;
-        }
-        if (status != 200) {
-            error = "HTTP status " + std::to_string((unsigned long)status);
-            break;
-        }
-
-        bool read_ok = true;
+        if (!WinHttpSendRequest(r, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0)) { err = "SendRequest failed"; break; }
+        if (!WinHttpReceiveResponse(r, nullptr)) { err = "ReceiveResponse failed"; break; }
+        DWORD st = 0, sz = sizeof(st);
+        if (!WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                 WINHTTP_HEADER_NAME_BY_INDEX, &st, &sz, WINHTTP_NO_HEADER_INDEX)) { err = "QueryHeaders failed"; break; }
+        if (st != 200) { err = "HTTP " + std::to_string((unsigned long)st); break; }
+        bool rok = true;
         for (;;) {
-            DWORD available = 0;
-            if (!WinHttpQueryDataAvailable(request, &available)) {
-                error = "WinHttpQueryDataAvailable failed";
-                read_ok = false;
-                break;
-            }
-            if (available == 0) break;
-            if (body.size() + available > 64u * 1024u * 1024u) {
-                error = "response is too large";
-                read_ok = false;
-                break;
-            }
-
-            std::string chunk;
-            chunk.resize(available);
-            DWORD read = 0;
-            if (!WinHttpReadData(request, &chunk[0], available, &read)) {
-                error = "WinHttpReadData failed";
-                read_ok = false;
-                break;
-            }
-            if (read == 0) break;
-            body.append(chunk.data(), read);
+            DWORD av = 0;
+            if (!WinHttpQueryDataAvailable(r, &av)) { err = "QueryDataAvailable failed"; rok = false; break; }
+            if (av == 0) break;
+            if (body.size() + av > 128u * 1024u * 1024u) { err = "response too large"; rok = false; break; }
+            std::string ch; ch.resize(av); DWORD rd = 0;
+            if (!WinHttpReadData(r, &ch[0], av, &rd)) { err = "ReadData failed"; rok = false; break; }
+            if (rd == 0) break;
+            body.append(ch.data(), rd);
         }
-        if (!read_ok) break;
+        if (!rok) break;
         ok = true;
     } while (false);
-
-    WinHttpCloseHandle(request);
-    WinHttpCloseHandle(connect);
-    WinHttpCloseHandle(session);
+    WinHttpCloseHandle(r); WinHttpCloseHandle(c); WinHttpCloseHandle(s);
     return ok;
 }
 
-// -----------------------------------------------------------------------------
-//  Version handling
-// -----------------------------------------------------------------------------
-std::string parse_version_from_header(const std::string& header) {
-    // #define IST_VERSION "1.0.0-dev.5"
-    size_t key = header.find("IST_VERSION");
-    if (key == std::string::npos) return std::string();
-    size_t quote = header.find('"', key);
-    if (quote == std::string::npos) return std::string();
-    size_t end = header.find('"', quote + 1);
-    if (end == std::string::npos) return std::string();
-    return header.substr(quote + 1, end - quote - 1);
-}
-
-bool version_is_newer(const std::string& remote, const std::string& local) {
-    semver::version<> remote_version;
-    semver::version<> local_version;
-
-    bool remote_ok = static_cast<bool>(
-        semver::parse(std::string_view(remote), remote_version));
-    bool local_ok = static_cast<bool>(
-        semver::parse(std::string_view(local), local_version));
-
-    if (remote_ok && local_ok) return remote_version > local_version;
-    return !remote.empty() && remote != local;
-}
-
-// -----------------------------------------------------------------------------
-//  Workers
-// -----------------------------------------------------------------------------
-void check_worker(void) {
-    std::string header;
-    std::string error;
-    if (!http_get(kRepoHost, kVersionPath, header, error)) {
-        set_status(UpdateStatus::Error, error);
-        finish_worker();
-        return;
+bool sha256(const unsigned char* data, size_t n, std::string& hex) {
+    BCRYPT_ALG_HANDLE a = nullptr; BCRYPT_HASH_HANDLE h = nullptr;
+    unsigned char out[32]; bool ok = false;
+    if (BCryptOpenAlgorithmProvider(&a, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0 &&
+        BCryptCreateHash(a, &h, nullptr, 0, nullptr, 0, 0) == 0) {
+        ok = BCryptHashData(h, (PUCHAR)data, (ULONG)n, 0) == 0 &&
+             BCryptFinishHash(h, out, 32, 0) == 0;
     }
-
-    std::string latest = parse_version_from_header(header);
-    if (latest.empty()) {
-        set_status(UpdateStatus::Error, "version not found in repository");
-        finish_worker();
-        return;
-    }
-
-    set_latest_version(latest);
-    if (version_is_newer(latest, IST_VERSION)) {
-        set_status(UpdateStatus::Available);
-    } else {
-        set_status(UpdateStatus::UpToDate);
-    }
-    finish_worker();
-}
-
-void download_worker(void) {
-    std::string data;
-    std::string error;
-    if (!http_get(kRepoHost, kExePath, data, error)) {
-        set_status(UpdateStatus::Error, error);
-        finish_worker();
-        return;
-    }
-
-    // Sanity check: a Windows executable starts with "MZ".
-    if (data.size() < 64u * 1024u || data[0] != 'M' || data[1] != 'Z') {
-        set_status(UpdateStatus::Error, "downloaded file is not a valid executable");
-        finish_worker();
-        return;
-    }
-
-    std::string path = executable_dir() + "\\emulator.update.exe";
-    FILE* f = fopen(path.c_str(), "wb");
-    if (!f) {
-        set_status(UpdateStatus::Error, "cannot create " + path);
-        finish_worker();
-        return;
-    }
-    size_t written = fwrite(data.data(), 1, data.size(), f);
-    fclose(f);
-
-    if (written != data.size()) {
-        DeleteFileA(path.c_str());
-        set_status(UpdateStatus::Error, "failed to write " + path);
-        finish_worker();
-        return;
-    }
-
-    set_status(UpdateStatus::Ready);
-    finish_worker();
-}
-
-bool start_worker(void (*fn)(void)) {
-    if (g_worker.joinable()) {
-        if (!g_worker_done.load()) return false;
-        g_worker.join();
-    }
-    g_worker_done.store(false);
-    g_new_result.store(false);
-    g_worker = std::thread(fn);
+    if (h) BCryptDestroyHash(h);
+    if (a) BCryptCloseAlgorithmProvider(a, 0);
+    if (!ok) return false;
+    static const char* d = "0123456789abcdef";
+    hex.clear(); hex.reserve(64);
+    for (int i = 0; i < 32; i++) { hex += d[out[i] >> 4]; hex += d[out[i] & 15]; }
     return true;
+}
+bool read_file(const std::string& p, std::string& out) {
+    FILE* f = fopen(p.c_str(), "rb"); if (!f) return false;
+    out.clear(); char b[65536]; size_t n;
+    while ((n = fread(b, 1, sizeof(b), f)) > 0) out.append(b, n);
+    fclose(f); return true;
+}
+bool local_matches(const std::string& rel, const std::string& sha) {
+    std::string data, hex;
+    return read_file(win_path(rel), data) &&
+           sha256((const unsigned char*)data.data(), data.size(), hex) && hex == sha;
+}
+
+bool parse_manifest(const std::string& t, std::string& ver, std::vector<ManifestFile>& out) {
+    out.clear(); ver.clear(); size_t pos = 0;
+    while (pos < t.size()) {
+        size_t eol = t.find('\n', pos);
+        std::string line = t.substr(pos, eol == std::string::npos ? std::string::npos : eol - pos);
+        pos = eol == std::string::npos ? t.size() : eol + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        if (line.rfind("version=", 0) == 0) { ver = line.substr(8); continue; }
+        size_t a = line.find('|'), b = line.find('|', a + 1);
+        if (a == std::string::npos || b == std::string::npos) continue;
+        ManifestFile f;
+        f.path = line.substr(0, a);
+        f.size = strtoull(line.substr(a + 1, b - a - 1).c_str(), nullptr, 10);
+        f.sha  = line.substr(b + 1);
+        out.push_back(f);
+    }
+    return !ver.empty() && !out.empty();
+}
+bool newer(const std::string& r, const std::string& l) {
+    semver::version<> rv, lv;
+    bool ro = (bool)semver::parse(std::string_view(r), rv);
+    bool lo = (bool)semver::parse(std::string_view(l), lv);
+    if (ro && lo) return rv > lv;
+    return !r.empty() && r != l;
+}
+void ensure_parent_dirs(const std::string& path) {
+    size_t s = path.find_last_of("\\/"); if (s == std::string::npos) return;
+    std::string dir = path.substr(0, s);
+    for (size_t i = 0; i < dir.size(); i++)
+        if (dir[i] == '/' || dir[i] == '\\') CreateDirectoryA(dir.substr(0, i).c_str(), nullptr);
+    CreateDirectoryA(dir.c_str(), nullptr);
+}
+
+void check_worker() {
+    std::string body, err;
+    if (!http_get(kRepoHost, kManifestPath, body, err)) { set_status(UpdateStatus::Error, err); finish(); return; }
+    std::string ver; std::vector<ManifestFile> files;
+    if (!parse_manifest(body, ver, files)) { set_status(UpdateStatus::Error, "bad manifest"); finish(); return; }
+    { std::lock_guard<std::mutex> l(g_mutex); g_files = files; }
+    set_version(ver);
+    set_status(newer(ver, IST_VERSION) ? UpdateStatus::Available : UpdateStatus::UpToDate);
+    finish();
+}
+void download_worker() {
+    std::vector<ManifestFile> files;
+    { std::lock_guard<std::mutex> l(g_mutex); files = g_files; }
+    g_staged.clear();
+    g_prog_total.store((int)files.size()); g_prog_done.store(0);
+    for (size_t i = 0; i < files.size(); i++) {
+        const ManifestFile& f = files[i];
+        g_prog_done.store((int)i);
+        if (local_matches(f.path, f.sha)) continue;      // unchanged -> skip
+        std::string data, err, hex;
+        if (!http_get(kRepoHost, std::wstring(kFileBase) + std::wstring(f.path.begin(), f.path.end()), data, err)) {
+            set_status(UpdateStatus::Error, err + " (" + f.path + ")"); finish(); return;
+        }
+        if (data.size() != f.size || !sha256((const unsigned char*)data.data(), data.size(), hex) || hex != f.sha) {
+            set_status(UpdateStatus::Error, "checksum mismatch: " + f.path); finish(); return;
+        }
+        std::string target = win_path(f.path), staged = target + ".update";
+        ensure_parent_dirs(target);
+        FILE* fp = fopen(staged.c_str(), "wb");
+        if (!fp || fwrite(data.data(), 1, data.size(), fp) != data.size()) {
+            if (fp) fclose(fp); DeleteFileA(staged.c_str());
+            set_status(UpdateStatus::Error, "cannot write " + staged); finish(); return;
+        }
+        fclose(fp);
+        g_staged.push_back(f.path);
+    }
+    g_prog_done.store((int)files.size());
+    set_status(UpdateStatus::Ready);
+    finish();
+}
+bool start_worker(void (*fn)()) {
+    if (g_worker.joinable()) { if (!g_done_flag.load()) return false; g_worker.join(); }
+    g_done_flag.store(false); g_new_result.store(false);
+    g_worker = std::thread(fn); return true;
+}
+
+struct Applied { std::string target, backup; };
+bool replace_one(const std::string& staged, const std::string& target, std::string& backup) {
+    backup.clear();
+    if (MoveFileExA(staged.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+    std::string old = target + ".old"; DeleteFileA(old.c_str());
+    if (!MoveFileA(target.c_str(), old.c_str())) return false;
+    if (!MoveFileA(staged.c_str(), target.c_str())) { MoveFileA(old.c_str(), target.c_str()); return false; }
+    backup = old; return true;
+}
+void rollback(std::vector<Applied>& j) {
+    for (auto it = j.rbegin(); it != j.rend(); ++it) {
+        DeleteFileA(it->target.c_str());
+        if (!it->backup.empty()) MoveFileA(it->backup.c_str(), it->target.c_str());
+    }
+}
+void cleanup_recursive(const std::string& dir) {
+    WIN32_FIND_DATAA fd; HANDLE h = FindFirstFileA((dir + "\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        std::string n = fd.cFileName;
+        if (n == "." || n == "..") continue;
+        std::string full = dir + "\\" + n;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) cleanup_recursive(full);
+        else if (n.size() > 4 && (n.compare(n.size() - 4, 4, ".old") == 0 ||
+                 n.compare(n.size() - 7, 7, ".update") == 0)) DeleteFileA(full.c_str());
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
 }
 
 } // namespace
 
-void updater_cleanup_old_version(void) {
-    std::string old_path = executable_dir() + "\\emulator.old.exe";
-    DeleteFileA(old_path.c_str());
-}
-
-void updater_check_async(void) {
+void updater_cleanup_old_version() { cleanup_recursive(exe_dir()); }
+void updater_check_async() {
     if (updater_is_busy()) return;
-    // Set the state before spawning: the worker may finish very quickly and
-    // would otherwise be overwritten by a late "Checking" state.
     set_status(UpdateStatus::Checking);
-    if (!start_worker(check_worker)) {
-        set_status(UpdateStatus::Idle);
-    }
+    if (!start_worker(check_worker)) set_status(UpdateStatus::Idle);
 }
-
-void updater_download_async(void) {
-    if (updater_is_busy()) return;
-    if (status_value() != UpdateStatus::Available) return;
+void updater_download_async() {
+    if (updater_is_busy() || status_value() != UpdateStatus::Available) return;
     set_status(UpdateStatus::Downloading);
-    if (!start_worker(download_worker)) {
-        set_status(UpdateStatus::Available);
-    }
+    if (!start_worker(download_worker)) set_status(UpdateStatus::Available);
 }
+void updater_poll() { if (g_worker.joinable() && g_done_flag.load()) g_worker.join(); }
+void updater_shutdown() { if (g_worker.joinable()) g_worker.join(); }
+bool updater_consume_new_result() { return g_new_result.exchange(false); }
+UpdateStatus updater_status() { return status_value(); }
+bool updater_is_busy() { auto s = status_value(); return s == UpdateStatus::Checking || s == UpdateStatus::Downloading; }
+const char* updater_latest_version() { static char b[64]; std::lock_guard<std::mutex> l(g_mutex); snprintf(b, sizeof b, "%s", g_version.c_str()); return b; }
+const char* updater_status_detail() { static char b[512]; std::lock_guard<std::mutex> l(g_mutex); snprintf(b, sizeof b, "%s", g_detail.c_str()); return b; }
+void updater_progress(int* d, int* t) { if (d) *d = g_prog_done.load(); if (t) *t = g_prog_total.load(); }
 
-void updater_poll(void) {
-    if (g_worker.joinable() && g_worker_done.load()) {
-        g_worker.join();
-    }
-}
-
-void updater_shutdown(void) {
-    if (g_worker.joinable()) {
-        g_worker.join();
-    }
-}
-
-bool updater_consume_new_result(void) {
-    return g_new_result.exchange(false);
-}
-
-UpdateStatus updater_status(void) {
-    return status_value();
-}
-
-bool updater_is_busy(void) {
-    UpdateStatus status = status_value();
-    return status == UpdateStatus::Checking || status == UpdateStatus::Downloading;
-}
-
-const char* updater_latest_version(void) {
-    static char buffer[64];
-    std::lock_guard<std::mutex> lock(g_mutex);
-    snprintf(buffer, sizeof(buffer), "%s", g_latest_version.c_str());
-    return buffer;
-}
-
-const char* updater_status_detail(void) {
-    static char buffer[512];
-    std::lock_guard<std::mutex> lock(g_mutex);
-    snprintf(buffer, sizeof(buffer), "%s", g_detail.c_str());
-    return buffer;
-}
-
-bool updater_apply_and_restart(void) {
+bool updater_apply_and_restart() {
     if (status_value() != UpdateStatus::Ready) return false;
-
-    std::string current = executable_path();
-    std::string dir = executable_dir();
+    std::string current = exe_path(), dir = exe_dir();
     if (current.empty()) return false;
 
-    std::string download = dir + "\\emulator.update.exe";
-    std::string backup = dir + "\\emulator.old.exe";
-
-    // The previous image may still exist from an interrupted update.
-    DeleteFileA(backup.c_str());
-
-    if (!MoveFileA(current.c_str(), backup.c_str())) {
-        set_status(UpdateStatus::Error, "cannot rename the running emulator.exe");
-        return false;
-    }
-    if (!MoveFileA(download.c_str(), current.c_str())) {
-        MoveFileA(backup.c_str(), current.c_str());
-        set_status(UpdateStatus::Error, "cannot move the update into place");
-        return false;
+    std::vector<Applied> journal;
+    for (const std::string& rel : g_staged) {
+        std::string target = win_path(rel), staged = target + ".update", backup;
+        if (!replace_one(staged, target, backup)) {
+            rollback(journal);
+            set_status(UpdateStatus::Error, "cannot replace " + rel);
+            return false;
+        }
+        journal.push_back({target, backup});
     }
 
-    std::string command = "\"" + current + "\"";
-    std::string workdir = dir;
-
-    STARTUPINFOA startup;
-    memset(&startup, 0, sizeof(startup));
-    startup.cb = sizeof(startup);
-    PROCESS_INFORMATION process;
-    memset(&process, 0, sizeof(process));
-
-    std::string mutable_command = command;
-    BOOL started = CreateProcessA(current.c_str(), &mutable_command[0],
-                                  nullptr, nullptr, FALSE, 0, nullptr,
-                                  workdir.c_str(), &startup, &process);
-    if (!started) {
-        // Roll back so the user still has a working emulator.
-        MoveFileA(current.c_str(), download.c_str());
-        MoveFileA(backup.c_str(), current.c_str());
-        set_status(UpdateStatus::Error, "cannot start the updated emulator");
+    STARTUPINFOA si; memset(&si, 0, sizeof si); si.cb = sizeof si;
+    PROCESS_INFORMATION pi; memset(&pi, 0, sizeof pi);
+    std::string cmd = "\"" + current + "\"";
+    if (!CreateProcessA(current.c_str(), &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi)) {
+        rollback(journal);
+        set_status(UpdateStatus::Error, "cannot start updated emulator");
         return false;
     }
-
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     return true;
 }

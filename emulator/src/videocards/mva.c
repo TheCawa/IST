@@ -36,6 +36,7 @@
 #define DEFAULT_MONO_FONT_H FONT8X16_HEIGHT
 #define DEFAULT_MONO_WIDTH (DEFAULT_MONO_COLS * DEFAULT_MONO_FONT_W) // 640
 #define DEFAULT_MONO_HEIGHT (DEFAULT_MONO_ROWS * DEFAULT_MONO_FONT_H) // 400
+#define MVA_VC_MODE_ADDR 0x0002001Au
 
 // Monochrome green-phosphor palette.
 static const uint32_t default_mono_fg[16] = {
@@ -63,6 +64,12 @@ static inline uint32_t default_mono_get_fg(uint8_t attr) {
 
 static inline uint32_t default_mono_get_bg(uint8_t attr) {
     return default_mono_bg[(attr >> 4) & 0x0F];
+}
+
+static uint8_t default_mono_mode_id(Cpu* cpu) {
+    if (cpu && cpu->mem && MVA_VC_MODE_ADDR < cpu->mem_size)
+        return cpu->mem[MVA_VC_MODE_ADDR];
+    return 0x00;
 }
 
 static int default_mono_init(SDL_Renderer* renderer) {
@@ -96,7 +103,7 @@ static void default_mono_update_term_res(Cpu* cpu) {
 
     // MVA always uses 8x16 glyphs from charmap1.
     charmap_set_regs(cpu, 16);
-    cpu->vc_status = 0;
+    cpu->vc_status = (default_mono_mode_id(cpu) == 0x00) ? 0 : VIDEO_STATUS_MODE_INVALID;
 }
 
 static void default_mono_reset(Cpu* cpu) {
@@ -128,7 +135,7 @@ static void default_mono_update(Cpu* cpu) {
         charmap_reset_regs(cpu);
         default_mono_charmap_loaded = 1;
         charmap_set_regs(cpu, 16);
-        cpu->vc_status       = 0;
+        cpu->vc_status = (default_mono_mode_id(cpu) == 0x00) ? 0 : VIDEO_STATUS_MODE_INVALID;
         cpu->screen_dirty    = 1;
     }
 
