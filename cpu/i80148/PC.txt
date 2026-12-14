@@ -239,6 +239,8 @@ Video card registers:
 	0002001Ch - cursor style (graphics modes)
 	0002001Dh - VIDEO_STATUS (read-only): bit 0 - mode in VC_MODE does not exist
 	0002001Eh - CHAR_RES (read-only): 0x00WWWWLLLL, W = glyph width, L = glyph height
+	00020015h - CHARMAP_BASE88: start of the character map 8x8 (default 0001E800h)
+	00020016h - CHARMAP_BASE816: start of the character map 8x16 (default 0001F000h)
 
 CVA modes (selected by VC_MODE 0002001Ah):
 	00h - 80x25 text, 8x16 glyphs, 16-color VGA palette (640x400)
