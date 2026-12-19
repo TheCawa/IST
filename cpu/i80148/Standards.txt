@@ -1,4 +1,7 @@
 
+ Standard version: 0.4.0
+ Date: 20.12.2026
+
  ========================================
   BIOS STANDARD
  ========================================
@@ -22,7 +25,17 @@
  -#  0x000CB105 (CBIOS),
  -#  0x0000B105 (MinBIOS)
  
- 
+ BIOS FUNCTIONS
+ --------------
+ 	0x00000030 - Read disk (rd_disk: IX = dest, EX2 = LBA ptr, EX3 = LBA ctr)
+	0x00000034 - Write disk (wr_disk: IX = src, EX2 = LBA ptr, EX3 = LBA ctr)
+	0x00000038 - Print (print: IX = src)
+	0x0000003C - Print at (print_at: IX = src, A0 = Pos X, A1 = Pos Y)
+	0x00000040 - Fill (fill: A0 = X1Y1, A1 = X2Y2, XL1 = char, XL2 = attrib)
+	0x00000050 - Draw window (draw_window: EX1 = height, EX2 = width, EX3 = offset, EX4 = attrib, Return: A0 = X, A1 = Y)
+	0x00000054 - Print Chars (print_chars: XL7 = char, XL6 = ctr)
+	0x00000058 - Print Chars at (prchars_at: XL7 = char, XL6 = ctr, A0 = Pos X, A1 = Pos Y)
+
  Calls and interupts
  -------------------
  IRQ:
@@ -69,6 +82,8 @@
  
 	0x00030104 (0x00000030) - Read disk (IX - dest; EX2 - LBA ptr; EX3 - LBA ctr)
 	0x00030108 (0x00000034) - Write disk (IX - src; EX2 - LBA ptr; EX3 - LBA ctr)
+
+
 	0x0004FC00              - Video service (EX1 - func; EX2 - arg1; EX3 - arg2; EX4 - arg3)
 	0x0004FC04              - Disk services (EX1 - func; IX - dest/src; EX2 - LBA ptr; EX3 - LBA ctr)
 	0x0004FC08              - Serial port services
