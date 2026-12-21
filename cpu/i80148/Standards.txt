@@ -1,6 +1,6 @@
 
- Standard version: 0.4.0
- Date: 20.12.2026
+ Standard version: 0.4.1
+ Date: 22.12.2026
 
  ========================================
   BIOS STANDARD
@@ -54,6 +54,7 @@
 	0x25	  - Audio
 	0x26	  - Network
 	0x27	  - XPB-IRQ
+ 0xF0-0xFF - User interrupts
 	
  Interupts:
  -#	EX1 - func; EX2 - arg1; EX3 - arg2; EX4 - arg3
