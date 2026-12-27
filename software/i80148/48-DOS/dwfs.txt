@@ -1,0 +1,651 @@
+
+ ==================================
+   DWFS Datasheet & Documentation
+ ==================================
+	
+ 1. File system calls and settings
+	1.1. What is cluster and how the files are organized
+	1.2. How the file system starts its work and which file is loaded first
+	1.3. File system disk structure and DWFS signatures
+	1.4. 32 bytes file record in directory
+	1.5. Branch table addresses
+		1.5.1. dwfs_free
+		1.5.2. dwfs_flist
+		1.5.3. dwfs_ldir
+		1.5.4. dwfs_mkdir
+		1.5.5. dwfs_rmdir
+		1.5.6. dwfs_curfile
+		1.5.7. dwfs_curdir
+		1.5.8. dwfs_format
+		1.5.9. dwfs_search
+		1.5.10. dwfs_load
+		1.5.11. dwfs_make
+		1.5.12. dwfs_upd
+		1.5.13. dwfs_remove
+		1.5.14. dwfs_rename
+		1.5.15. dwfs_expand
+		1.5.16. dwfs_shrink
+		1.5.17. dwfs_stattr
+		1.5.18. dwfs_rmattr
+		1.5.19. dwfs_ldroot
+		1.5.20. dwfs_entc
+		
+	1.6. File system global variables and constants
+		
+	1.7. Special file system functions and his addresses
+		1.7.1. inner_search_file
+		1.7.2. inner_create_file
+		1.7.3. check_cache
+		1.7.4. load_fat_cache
+		1.7.5. flush_fat_cache
+		1.7.6. parse_name
+		1.7.7. find_free_cluster
+		1.7.8. check_dir
+		1.7.9. load_chain
+		1.7.10. chain_offset
+		1.7.11. check_chain
+		1.7.12. rd_cluster
+		1.7.13. wr_cluster
+		1.7.14. clr_cluster
+
+		
+	1.8. Error codes and returns
+	1.9. File attributes
+	
+ 2. How file system is work
+	2.1. What is file allocation table
+	2.2. What is root, active and secondary directory
+	
+ 3. Caching
+	3.1. File system status (FS_Status) and cache 'dirty' flags
+	3.2. File allocation table (FAT) cache
+	3.3. Directory cache
+	
+	
+	
+  1. File system calls and settings
+ ===================================
+	In this section, you will learn about: What a cluster is; How files are organized; 
+ How the file system starts and which file is loaded first; What the disk structure looks like with the DWFS file system; 
+ How file methodologies are organized; What functions are available; What error codes are available; 
+ What global variables exist and how they are used; What file attributes exist.
+ 
+  1.1. What is cluster and how the files are organized
+ ------------------------------------------------------
+	Let's start with what a cluster is. Before we begin, let's remember that disk data is accessed by sectors: 
+ One sector is 1024 bytes (1 KB) in size, meaning you physically can't directly access individual bytes of a sector 
+ without first loading them into memory. So what is a cluster? A cluster is several sectors combined into a single, larger unit of data. 
+ In our case, 1 cluster = 4 sectors (4096 bytes; 4 KB). But why is this necessary? Since the file system can only access individual sectors, 
+ using clusters increases the maximum possible disk capacity.
+ 
+	Let's now talk about how files are organized in the file system: 
+ A file can be divided into three parts - a record (32 bytes; stored in a directory; contains a name, extension, starting cluster pointer, size in clusters, creation date, update date, and attributes), 
+ a cluster chain (stored in the FAT table; consists of links to the next cluster; 4 bytes per link), and file contents (stored in clusters contained in the chain).
+ 
+  1.2. How the file system starts its work and which file is loaded first
+ -------------------------------------------------------------------------
+	The file system is actually quite simple: It consists of four parts: the driver (file system code and its calls; API), the root directory, the FAT table, and the data area, 
+ if we're talking about the file system as an on-disk structure. When talking about RAM, the structure is slightly different: 
+ the driver, the FAT cache (64 KB), the active and secondary directories (8192 bytes; 4 KB each). For example: dwfs_load must first find a file (a record with an identical name). 
+ If found, it then shifts the position within the cluster chain and loads the required amount of data from these clusters into memory.
+ The file system structure at the disk and memory is described in section 1.3.
+	
+	The file system begins its work with the following: initialize the stack (ldi.dw sp, fstack), 
+ load the remaining sectors containing the driver code, calculate the FAT table size for the disk in clusters (lsr 12), load the FAT zero page, 
+ initialize fs_status (str.dw r0, [fs_status]), load the root directory, and store its value in the global variable current_dir_ptr. 
+ Only then can the driver begin its work.
+ 
+	First, the bootmgr.bin file is loaded at address 0x00082000. If it is not found (001), a message ("'\nbootmgr.bin' is missing!") is displayed in 80x25 text mode. 
+ Only after this file is loaded can full control be transferred to the file system and its bootloader.
+ 
+  1.3. File system disk structure and DWFS signatures
+ -----------------------------------------------------
+ DWFS disk structure:
+ #Cluster    #Name
+ 00000000    DWFS Driver
+ 00000002    File allocation table
+ fat_size+2  Root directory
+ rest		 Data clusters
+ 
+ DWFS memory structure:
+ #Base     #Name
+ 00060000  Signature (0xB007AB1E)
+ 00060004  FS Signature
+ 00060008  Driver and DWFS stack frame
+ 00070000  FAT Cache
+ 00080000  Active directory
+ 00081000  Secondary directory
+ 00082000  Entry point
+ 
+ Signatures:
+ #Dword      #Description
+ 0xB007AB1E  'Bootable'
+ 0x9B000000  DWFS signature
+ 0x00XX0000  DWFS version
+ 0x00000000  Free cluster
+ 0xFFFFFFFE  Bad cluster
+ 0xFFFFFFFF  End of chain
+ -# Example: 0x9B010000 its 'DWFS 1.00'
+ 
+  1.4. 32 bytes file record in directory
+ ----------------------------------------
+ Offset ->
+ XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX 
+ ^^^^^^^^^^^^^^^^^^^^^^^ ^^^^^^^^^^^ ^^^^^^^^^^^ ^^^^^^^^^^^ ^^^^^^^^^^^ ^^^^^^^^^^^          ^^
+ Name				 	 Extension   Start clus. Size clus.  D/T Created D/T Updated  		  Attr.
+ 
+  1.5. Branch table addresses
+ ------------------------------------------------
+ #Base		 #Function
+ 0x00060010  dwfs_free
+ 0x00060014  dwfs_flist
+ 0x00060018  dwfs_ldir
+ 0x0006001C  dwfs_mkdir
+ 0x00060020  dwfs_rmdir
+ 0x00060024  dwfs_curfile
+ 0x00060028  dwfs_curdir
+ 0x0006002C  dwfs_format
+ 0x00060030  dwfs_search
+ 0x00060034  dwfs_load
+ 0x00060038  dwfs_make
+ 0x0006003C  dwfs_upd
+ 0x00060040  dwfs_remove
+ 0x00060044  dwfs_rename
+ 0x00060048  dwfs_expand
+ 0x0006004C  dwfs_shrink
+ 0x00060050  dwfs_stattr
+ 0x00060054  dwfs_rmattr
+ 0x00060084  dwfs_ldroot
+ 0x0006016C  dwfs_entc
+ 
+  1.5.1. dwfs_free
+ ==================
+ Base:  0x00060010
+ Desription: get free space in clusters
+ 
+ Arguments
+ ---------
+	Input:
+		None
+	Return: 
+		EX1 = Free clusters
+		
+		
+  1.5.2. dwfs_flist
+ ===================
+ Base:  0x00060014
+ Description: copy active directory space;
+			  4096 bytes allocated store is required
+			  
+ Arguments
+ ---------
+	Input:
+		IY = Destination
+	Return:
+		None
+		
+		
+  1.5.3. dwfs_ldir
+ ==================
+ Base:  0x00060018
+ Description: load directory
+			  
+ Arguments
+ ---------
+	Input:
+		IX = Directory name pointer
+	Return:
+		EX7 = Error code
+		
+
+  1.5.4. dwfs_mkdir
+ ===================
+ Base:  0x0006001C
+ Description: make directory
+			  
+ Arguments
+ ---------
+	Input:
+		IX = Directory name pointer
+	Return:
+		EX7 = Error code
+		
+
+  1.5.5. dwfs_rmdir
+ ===================
+ Base:  0x00060020
+ Description: remove directory
+			  
+ Arguments
+ ---------
+	Input:
+		IX = Directory name pointer
+	Return:
+		EX7 = Error code
+		
+
+  1.5.6. dwfs_curfile
+ =====================
+ Base:  0x00060024
+ Description: get current loaded file record
+			  
+ Arguments
+ ---------
+	Input:
+		IY = Destination
+	Return:
+		None
+		
+
+  1.5.7. dwfs_curdir
+ ====================
+ Base:  0x00060028
+ Description: get current loaded directory record
+			  
+ Arguments
+ ---------
+	Input:
+		IY = Destination
+	Return:
+		None
+		
+
+  1.5.8. dwfs_format
+ ====================
+ Base:  0x0006002C
+ Description: format current disk
+			  
+ Arguments
+ ---------
+	Input:
+		None
+	Return:
+		None
+		
+
+  1.5.9. dwfs_search
+ ====================
+ Base:  0x00060030
+ Description: search file
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+	Return:
+		EX7 = Error code
+		
+
+  1.5.10. dwfs_load
+ ===================
+ Base:  0x00060034
+ Description: load file n clusters from base
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+		IY = Destination
+		EX1 = Base (Where start)
+		EX2 = Offset (How much load)
+	Return:
+		EX7 = Error code
+		
+
+  1.5.11. dwfs_make
+ ===================
+ Base:  0x00060038
+ Description: create file
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+		XL6 = Attributes
+	Return:
+		EX7 = Error code
+		
+
+  1.5.12. dwfs_upd
+ ==================
+ Base:  0x0006003C
+ Description: update file
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+		IY = Source (Data)
+		EX1 = Base (Where start)
+		EX2 = Offset (How much rewrite)
+	Return:
+		EX7 = Error code
+		
+
+  1.5.13. dwfs_remove
+ =====================
+ Base:  0x00060040
+ Description: delete file
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+	Return:
+		EX7 = Error code
+		
+
+  1.5.14. dwfs_rename
+ =====================
+ Base:  0x00060044
+ Description: rename file
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+		IY = New file name ptr
+	Return:
+		EX7 = Error code
+		
+
+  1.5.15. dwfs_expand
+ =====================
+ Base:  0x00060048
+ Description: expand file
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+		EX1 = Clusters count
+	Return:
+		EX7 = Error code		
+		
+
+  1.5.16. dwfs_shrink
+ =====================
+ Base:  0x0006004C
+ Description: shrink file
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+		EX1 = Clusters count
+	Return:
+		EX7 = Error code	
+		
+
+  1.5.17. dwfs_stattr
+ =====================
+ Base:  0x00060050
+ Description: set file attributes
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+		XL1 = Attributes to set (bitmask)
+	Return:
+		EX7 = Error code
+		
+
+  1.5.18. dwfs_rmattr
+ =====================
+ Base:  0x00060054
+ Description: remove file attributes
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+		XL1 = Attributes to return (bitmask)
+	Return:
+		EX7 = Error code
+
+  1.5.19. dwfs_ldroot
+ =====================
+ Base:  0x00060084
+ Description: load root directory
+			  
+ Arguments
+ ---------
+	Input:
+		-
+	Return:
+		-
+ 
+  1.5.20. dwfs_entc
+ ===================
+ Base:  0x0006016C
+ Description: entries count
+			  
+ Arguments
+ ---------
+	Input:
+		-
+	Return:
+		EX1 = amount of entries
+
+
+  1.6. File system global variables and constants
+ -------------------------------------------------
+  #Name                   #Base       #Description
+ FAT_SIZE                0x00060088  Size if file allocation table (FAT) in clusters
+ CURRENT_FAT_PAGE        0x0006008C  Current FAT cache page pointer
+ FS_STATUS               0x00060090  File system status (Cache)
+ DISK_FREE_SPACE         0x00060094  ?
+ CURRENT_DIR_PTR         0x00060098  Current active directory pointer
+ CURRENT_RECORD          0x0006009C  Current handled file pointer
+ CURRENT_DIRC            0x000600BC  Current directory entry
+ ROOT_DIR                0x000600DC  Root directory entry pointer
+ CURRENT_DIRC1           0x000600FC  ?
+ NAME_EXT                0x0006011C  File name parser result
+ NAME_EXTB               0x00060128  ?
+ PAR_DIR                 0x00060129  "^           " (Constant)
+ BOOTMGR                 0x00060136  "bootmgr.bin" (Constant)
+ ERRMSG                  0x00060142  "'bootmgr.bin' is missing!!" (Constant)
+
+
+  1.7. Special file system functions and his addresses
+ ------------------------------------------------------
+  #Base		 #Function
+ 0x00060058  spec_insfile
+ 0x0006005C  spec_inmkfl
+ 0x00060060  spec_chcache
+ 0x00060064  spec_ldcache
+ 0x00060068  spec_flcache
+ 0x0006006C  spec_prname
+ 0x00060070  spec_ffc
+ 0x00060074  spec_chkdir
+ 0x00060078  spec_chload
+ 0x0006007C  spec_choffs
+ 0x00060080  spec_chchain
+ 0x00060160  spec_rdcl
+ 0x00060164  spec_wrcl
+ 0x00060168  spec_clcl
+
+
+  1.7.1. spec_insfile
+ ==================
+ Base:  0x00060058
+ Desription: internal search file (dwfs_search without stack frame)
+ 
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+	Return:
+		EX7 = Error code
+
+
+  1.7.2. spec_inmkfl
+ ===================
+ Base:  0x0006005C
+ Description: internal create file
+			  
+ Arguments
+ ---------
+	Input:
+		IX = File name ptr
+		XL6 = Attributes
+	Return:
+		EX7 = Error code
+
+
+  1.7.3. spec_chcache
+ ===================
+ Base:  0x00060060
+ Description: check cache (flush if dirty and load new)
+			  
+ Arguments
+ ---------
+	Input:
+		EX2 = Cluster ptr
+	Return:
+		EX7 = Result (1 = hit; 0 = miss)
+
+
+  1.7.4. spec_ldcache
+ ===================
+ Base:  0x00060064
+ Description: load cache page
+
+ Arguments
+ ---------
+	Input:
+		EX1 = Cache page ptr
+	Return:
+		-
+
+
+  1.7.5. spec_flcache
+ ===================
+ Base:  0x00060068
+ Description: flush cache page
+
+ Arguments
+ ---------
+	Input:
+		-
+	Return:
+		-
+
+
+  1.7.6. spec_prname
+ ===================
+ Base:  0x0006006C
+ Description: parse name (translate 8.4 to 8+4)
+
+ Arguments
+ ---------
+	Input:
+		IX = source ptr
+	Return:
+		-
+
+
+  1.7.7. spec_ffc
+ ===================
+ Base:  0x00060070
+ Description: find free cluster
+
+ Arguments
+ ---------
+	Input:
+		-
+	Return:
+		EX2 = Free cluster ptr
+		EX7 = Result (1 = not found; 0 = found)
+
+
+  1.7.8. spec_chkdir
+ ===================
+ Base:  0x00060074
+ Description: check directory
+
+ Arguments
+ ---------
+	Input:
+		-
+	Return:
+		-
+
+
+  1.7.9. spec_chload
+ ===================
+ Base:  0x00060078
+ Description: load chain
+
+ Arguments
+ ---------
+	Input:
+		IY = Destination
+		EX2 = Cluster ptr
+		EX3 = Cluster ctr
+	Return:
+		EX7 = Error code
+
+
+  1.7.10. spec_choffs
+ ===================
+ Base:  0x0006007C
+ Description: chain offset
+
+ Arguments
+ ---------
+	Input:
+		EX2 = Cluster ptr
+		EX3 = Offset
+	Return:
+		EX7 = Error code
+
+
+  1.7.11. spec_chchain
+ ===================
+ Base:  0x00060080
+ Description: chain integrity check
+
+ Arguments
+ ---------
+	Input:
+		EX2 = Cluster ptr
+	Return:
+		EX7 = Error code
+
+
+  1.7.12. spec_rdcl
+ ===================
+ Base:  0x00060160
+ Description: read cluster
+
+ Arguments
+ ---------
+	Input:
+		EX2 = Cluster ptr
+		EX3 = Cluster ctr
+
+
+  1.7.13. spec_wrcl
+ ===================
+ Base:  0x00060164
+ Description: write cluster
+
+ Arguments
+ ---------
+	Input:
+		EX2 = Cluster ptr
+		EX3 = Cluster ctr
+
+
+  1.7.14. spec_clcl
+ ===================
+ Base:  0x00060168
+ Description: clear cluster
+
+ Arguments
+ ---------
+	Input:
+		EX2 = Cluster ptr
+		EX3 = Cluster ctr

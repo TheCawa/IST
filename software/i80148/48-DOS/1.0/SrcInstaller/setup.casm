@@ -1,0 +1,1192 @@
+.org 0x00092800
+
+main:
+    ldi.dw sp, 0x00040000
+    
+    charmap_0x1F:
+    ldi.dw ix, c816_00
+    ldi.dw iy, 0x0001F000
+    xor a0, a0
+    ldi.dw ex2, 512
+
+charmap_l:
+    lod.b xl1, [ix:a0]
+    str.b xl1, [iy:a0]
+    inc a0
+    dec ex2
+    jmp.nz charmap_l
+
+    ldi.b xl1, 0x01
+    str.b xl1, [0x00020019]
+    ldi.b xl1, 0x02
+    str.b xl1, [0x00020019]
+    ldi.b xl1, 0x05
+    str.b xl1, [0x00020019]
+    ldi.b xl1, 0x03
+    str.b xl1, [0x00020019]
+
+    ldi.b xl1, 0x17
+    str.b xl1, [0x0002001B]
+    ldi.b xl1, 0xB0
+    lod.dw a0, [0x00020060]
+    lod.dw a1, [0x00020064]
+    mul a0, a1
+
+fill_loop:
+    str.b xl1, [0x00020018]
+    dec a0
+    jmp.nz fill_loop
+
+    ldi.b xl1, 0x70
+    str.b xl1, [0x0002001B]
+    str.dw r0, [0x00020068]
+    str.dw r0, [0x0002006C]
+    ldi.b xl7, 0x20
+    lod.b xl6, [0x00020060]
+    call print_unary
+    str.dw r0, [0x0002006C]
+    ldi.dw ix, setup_msg
+    call print
+    str.dw r0, [0x00020068]
+    lod.dw a0, [0x00020064]
+    str.dw a0, [0x0002006C]
+    lod.b xl6, [0x00020060]
+    call print_unary
+    str.dw a0, [0x0002006C]
+    ldi.dw ix, setup_navigation
+    call print
+
+    ldi.dw ex1, 16
+    ldi.dw ex2, 40
+    ldi.dw ix, setup_msg
+    call print_window
+    ldi.dw ix, setup_welcome
+    str.dw a0, [0x00020068]
+    inc a1
+    str.dw a1, [0x0002006C]
+    ldi.b xl1, 0xF0
+    str.b xl1, [0x0002001B]
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_line0
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_line1
+    call print
+    ldi.b xl1, 0xF4
+    str.b xl1, [0x0002001B]
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_warning0
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_warning1
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_warning2
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_warning3
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_warning4
+    call print
+    str.dw a0, [0x00020068]
+    ldi.b xl1, 0xF0
+    str.b xl1, [0x0002001B]
+    ldi.dw ix, setup_key0
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_key1
+    call print
+setup_loop:
+    call wait_key
+    cmp.b xl7, 0x0D
+    jmp.eq setup_enter
+    cmp.b xl7, 0x1B
+    jmpr.eq r0
+    jmp setup_loop
+setup_enter:
+    call redraw
+    ldi.dw ex1, 12
+    ldi.dw ex2, 36
+    ldi.dw ix, setup_msg
+    call print_window
+    str.dw a0, [0x00020068]
+    inc a1
+    str.dw a1, [0x0002006C]
+    ldi.b xl1, 0xF0
+    str.b xl1, [0x0002001B]
+    ldi.dw ix, setup_req0
+    call print
+    str.dw a0, [0x00020068]
+    ldi.b xl1, 0x20
+    str.b xl1, [0x00020018]
+    ldi.b xl7, 0xCD
+    ldi.b xl6, 26
+    call print_unary
+    ldi.b xl1, 0x0A
+    str.b xl1, [0x00020018]
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_req1
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_req2
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_req3
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_req4
+    call print
+    str.dw a0, [0x00020068]
+    ldi.dw ix, setup_key0
+    call print
+    str.dw a0, [0x00020068]
+    xor a7, a7
+setup_enter_loop:
+    call wait_key
+    cmp.b xl7, 0x0D
+    jmp.eq setup_seldisk
+    jmp setup_etner_loop
+
+setup_seldisk:
+	call redraw
+	ldi.dw ex1, 4
+	ldi.dw ex2, 34
+	add.dw ex1, 6
+	ldi.dw ix, setup_msg
+	call print_window
+	str.dw a0, [0x00020068]
+	inc a1
+	str.dw a1, [0x0002006C]
+	ldi.b xl1, 0xF0
+	str.b xl1, [0x0002001B]
+	ldi.dw ix, setup_sel
+	call print
+	str.dw a0, [0x00020068]
+	ldi.dw ix, setup_sdhead
+	call print
+	inc a0
+	inc a0
+	str.dw a0, [0x00020068]
+	lod.dw a1, [0x0002006C]
+	ldi.dw ex1, 4
+	xor ex2, ex2
+setup_seldisk_l:
+	push ex1
+	ldi.dw xl7, 0x20
+	ldi.dw xl6, 29
+	cmp ex2, a7
+	jmp.ne setup_seldisk_skip0
+	ldi.dw xl1, 0xCF
+	str.b xl1, [0x0002001B]
+	jmp setup_seldisk_skip1
+setup_seldisk_skip0:
+	ldi.dw xl1, 0x70
+	str.b xl1, [0x0002001B]
+setup_seldisk_skip1:
+	call print_unary
+	str.dw a0, [0x00020068]
+	push ex2
+	add.b xl2, 0x41
+	str.b xl2, [0x00020018]
+	ldi.b xl2, 0x3A
+	str.b xl2, [0x00020018]
+	pop ex2
+	push a0
+	push ex2
+	push ex3
+	push ex4
+	add.dw a0, 4
+	str.dw a0, [0x00020068]
+	lod.dw ex3, [0x00020116]
+	str.dw ex2, [0x00020116]
+	lod.dw ex1, [0x00020118]
+	call dw2d
+	add.dw a0, 12
+	str.dw a0, [0x00020068]
+	copy ex4, ex3
+	ldi.dw ix, 0x0004F000
+	str.dw r0, [ix]
+	str.dw r0, [ix+4]
+	lod.dw ex1, [0x00020118]
+	cmp ex1, r0
+	jmp.eq setup_seldisk_sig
+	xor ex2, ex2
+	xor ex3, ex3
+	inc ex3
+	ldi.dw ix, 0x0004F000
+	push a0
+	lod.dw a0, [0x00030104]
+	callr a0
+	pop a0
+setup_seldisk_sig:
+	lod.dw ex1, [0x0004F000]
+	cmp.dw ex1, 0xB007AB1E
+	jmp.ne setup_seldisk_nb
+	ldi.dw ix, setup_bt
+	call print
+setup_seldisk_nb:
+	add.dw a0, 3
+	str.dw a0, [0x00020068]
+	ldi.dw ix, setup_0x
+	call print
+	lod.dw ex1, [0x0004F004]
+	call dw2a
+	copy ex3, ex4
+	str.dw ex3, [0x00020116]
+	pop ex4
+	pop ex3
+	pop ex2
+	pop a0
+	ldi.b xl1, 0x0A
+	str.b xl1, [0x00020018]
+	str.dw a0, [0x00020068]
+	ldi.dw xl1, 0x70
+	str.b xl1, [0x0002001B]
+	pop ex1
+	inc ex2
+	dec ex1
+	jmp.nz setup_seldisk_l
+setup_seldisk_key:
+	call wait_key
+	cmp.b xl7, 0x0D
+	jmp.eq setup_format
+	cmp.b xl7, 0x57
+	jmp.eq setup_seldisk_dec
+	cmp.b xl7, 0x77
+	jmp.eq setup_seldisk_dec
+	cmp.b xl7, 0x53
+	jmp.eq setup_seldisk_inc
+	cmp.b xl7, 0x73
+	jmp.eq setup_seldisk_inc
+	jmp setup_seldisk_key
+setup_seldisk_inc:
+	cmp.b a7, 3
+	jmp.ge setup_seldisk_key
+	inc a7
+	jmp setup_seldisk
+setup_seldisk_dec:
+	cmp a7, r0
+	jmp.eq setup_seldisk_key
+	dec a7
+	jmp setup_seldisk
+setup_format:
+	push ex2
+	lod.dw ex2, [0x00020116]
+	cmp ex2, a7
+	pop ex2
+	jmp.eq setup_seldisk_key
+	push ex2
+	push ex1
+	lod.dw ex2, [0x00020116]
+	str.dw a7, [0x00020116]
+	lod.dw ex1, [0x00020118]
+	str.dw ex2, [0x00020116]
+	cmp.dw ex1, 4096
+	pop ex1
+	pop ex2
+	jmp.ls setup_seldisk_key
+	lod.dw a6, [0x00020116]
+	copy a5, a6
+	copy a6, a7
+	add.b a5, 0x41
+	add.b a6, 0x41
+	str.b a5, [btmgr48d_src]
+	str.b a5, [kernel_src]
+	str.b a5, [shell_src]
+	str.b a6, [btmgr48d_dest]
+	str.b a6, [disk_dest]
+
+format_disk:
+	push a1
+	push ex2
+	push ex1
+	push ix
+	str.dw r0, [0x0002006C]
+	lod.dw a1, [0x00020060]
+	sub.dw a1, 22
+	str.dw a1, [0x00020068]
+	lod.b xl2, [0x0002001B]
+	ldi.b xl1, 0x70
+	str.b xl2, [0x0002001B]
+	ldi.dw ix, setup_fmsg
+	call print
+	str.b xl2, [0x0002001B]
+	pop ix
+	pop ex1
+	pop ex2
+	pop a1
+
+	xor ex1, ex1
+	lod.dw ex7, [0x00020116]
+	str.dw a7, [0x00020116]
+	lod.dw ex6, [0x00020118]
+	add.dw ex6, 4095
+	lsr ex6, 12
+	inc ex6
+	inc ex6
+	inc ex6
+	xor ex4, ex4
+	copy ex5, ex6
+	xor ex2, ex2
+	xor ex1, ex1
+	lod.dw a0, [0x00060168]
+format_disk_l:
+	ldi.dw a1, setup_msg
+	ldi.dw a2, setup_formatting
+	push ex6
+	push ex5
+	call draw_progress
+	pop ex5
+	pop ex6
+	push ex2
+	xor ex3, ex3
+	inc ex3
+	callr a0
+	pop ex2
+	inc ex2
+	inc ex4
+	call calc_percent
+	div.dw ex1, 5
+	dec ex6
+	jmp.nz format_disk_l
+	ldi.dw a1, setup_msg
+	ldi.dw a2, setup_formatting
+	push ex6
+	push ex5
+	call draw_progress
+	str.dw ex7, [0x00020116]
+	xor ex2, ex2
+	xor ex3, ex3
+	inc ex3
+	ldi.dw ix, 0x0004F000
+	lod.dw a0, [0x00060160]
+	callr a0
+	ldi.dw ex1, 25
+	ldi.dw a2, setup_mounting
+	call draw_progress
+
+	push a1
+	push ex2
+	push ex1
+	push ix
+	str.dw r0, [0x0002006C]
+	lod.dw a1, [0x00020060]
+	sub.dw a1, 22
+	str.dw a1, [0x00020068]
+	lod.b xl2, [0x0002001B]
+	ldi.b xl1, 0x70
+	str.b xl1, [0x0002001B]
+	ldi.dw ix, setup_mmsg
+	call print
+	str.b xl2, [0x0002001B]
+	pop ix
+	pop ex1
+	pop ex2
+	pop a1
+
+	str.dw a7, [0x00020116]
+	xor ex2, ex2
+	xor ex3, ex3
+	inc ex3
+	ldi.dw ix, 0x0004F000
+	lod.dw a0, [0x00060164]
+	callr a0
+	ldi.dw ex1, 30
+	call draw_progress
+	str.dw ex7, [0x00020116]
+	xor ex2, ex2
+	inc ex2
+	xor ex3, ex3
+	inc ex3
+	ldi.dw ix, 0x0004F000
+	lod.dw a0, [0x00060160]
+	callr a0
+	ldi.dw ex1, 35
+	call draw_progress
+	str.dw a7, [0x00020116]
+	xor ex2, ex2
+	inc ex2
+	xor ex3, ex3
+	inc ex3
+	ldi.dw ix, 0x0004F000
+	lod.dw a0, [0x00060164]
+	callr a0
+	ldi.dw ex1, 40
+	call draw_progress
+	str.dw ex7, [0x00020116]
+	ldi.dw a2, setup_cfiles
+
+	push a1
+	push ex2
+	push ex1
+	push ix
+	str.dw r0, [0x0002006C]
+	lod.dw a1, [0x00020060]
+	sub.dw a1, 22
+	str.dw a1, [0x00020068]
+	lod.b xl2, [0x0002001B]
+	ldi.b xl1, 0x70
+	str.b xl1, [0x0002001B]
+	ldi.dw ix, setup_cbmg
+	call print
+	str.b xl2, [0x0002001B]
+	pop ix
+	pop ex1
+	pop ex2
+	pop a1
+
+	ldi.dw ix, btmgr48d_src
+	ldi.dw iy, btmgr48d_dest
+	lod.dw a0, [0x00082844]
+	callr a0
+	cmp.b xl7, 0x00
+	jmp.ne setup_error
+	ldi.dw ex1, 60
+	call draw_progress
+	ldi.dw a2, setup_cfiles
+
+	push a1
+	push ex2
+	push ex1
+	push ix
+	str.dw r0, [0x0002006C]
+	lod.dw a1, [0x00020060]
+	sub.dw a1, 22
+	str.dw a1, [0x00020068]
+	lod.b xl2, [0x0002001B]
+	ldi.b xl1, 0x70
+	str.b xl1, [0x0002001B]
+	ldi.dw ix, setup_krnl
+	call print
+	str.b xl2, [0x0002001B]
+	pop ix
+	pop ex1
+	pop ex2
+	pop a1
+
+	ldi.dw ix, kernel_src
+	ldi.dw iy, disk_dest
+	lod.dw a0, [0x00082844]
+	callr a0
+	cmp.b xl7, 0x00
+	jmp.ne setup_error
+	ldi.dw ex1, 80
+	call draw_progress
+	ldi.dw a2, setup_cfiles
+
+	push a1
+	push ex2
+	push ex1
+	push ix
+	str.dw r0, [0x0002006C]
+	lod.dw a1, [0x00020060]
+	sub.dw a1, 22
+	str.dw a1, [0x00020068]
+	lod.b xl2, [0x0002001B]
+	ldi.b xl1, 0x70
+	str.b xl1, [0x0002001B]
+	ldi.dw ix, setup_shll
+	call print
+	str.b xl2, [0x0002001B]
+	pop ix
+	pop ex1
+	pop ex2
+	pop a1
+
+	ldi.dw ix, shell_src
+	ldi.dw iy, disk_dest
+	lod.dw a0, [0x00082844]
+	callr a0
+	cmp.b xl7, 0x00
+	jmp.ne setup_error
+	ldi.dw ex1, 100
+	call draw_progress
+	ldi.dw ex1, 1000
+	str.dw ex1, [0x00020031]
+format_disk_wait:
+	lod.dw ex1, [0x00020031]
+	cmp.dw ex1, 500
+	jmp.ge format_disk_wait
+
+	call redraw
+
+	push a1
+	push ex2
+	push ex1
+	push ix
+	str.dw r0, [0x0002006C]
+	lod.dw a1, [0x00020060]
+	sub.dw a1, 22
+	str.dw a1, [0x00020068]
+	lod.b xl2, [0x0002001B]
+	ldi.b xl1, 0x70
+	str.b xl1, [0x0002001B]
+	ldi.dw ix, setup_iend
+	call print
+	str.b xl2, [0x0002001B]
+	pop ix
+	pop ex1
+	pop ex2
+	pop a1
+
+	ldi.dw ex1, 4
+	ldi.dw ex2, 42
+	ldi.dw ix, setup_warning
+	call print_window
+	inc a1
+	str.dw a1, [0x0002006C]
+	str.dw a0, [0x00020068]
+	ldi.b xl1, 0xF4
+	str.b xl1, [0x0002001B]
+	ldi.dw ix, setup_pls
+	call print
+format_disk_wait1:
+	call wait_key
+	cmp.b xl7, 0x0D
+	jmp.ne format_disk_wait1
+	lod.dw ex1, [0x00020100]
+	ldi.dw ex2, 1
+	and ex1, ex2
+	cmp ex1, ex2
+	jmp.eq format_disk_wait1
+format_disk_done:
+	ldi.dw a1, setup_ending
+	ldi.dw a2, setup_suc
+	xor ex1, ex1
+	call draw_progress
+format_disk_drain:
+	lod.b xl7, [0x0002000B]
+	cmp.b xl7, 0x00
+	jmp.ne format_disk_drain
+	ldi.dw ex1, 16000
+	str.dw ex1, [0x00020031]
+	ldi.dw ex1, 0xFFFFFFFF
+	str.dw ex1, [0x00082284]
+format_disk_tick:
+	lod.b xl7, [0x0002000B]
+	cmp.b xl7, 0x00
+	jmp.ne format_disk_reboot
+	lod.dw ex1, [0x00020031]
+	cmp.dw ex1, 1000
+	jmp.ls format_disk_timeout
+	ldi.dw ex2, 16000
+	sub ex2, ex1
+	copy ex1, ex2
+	div.dw ex1, 150
+	lod.dw ex2, [0x00082284]
+	cmp ex1, ex2
+	jmp.eq format_disk_tick
+	str.dw ex1, [0x00082284]
+	ldi.dw a1, setup_ending
+	ldi.dw a2, setup_suc
+	call draw_progress
+	jmp format_disk_tick
+format_disk_timeout:
+	ldi.dw ex1, 100
+	ldi.dw a1, setup_ending
+	ldi.dw a2, setup_suc
+	call draw_progress
+format_disk_reboot:
+	jmpr r0
+
+setup_error:
+	call redraw
+	ldi.dw ex1, 5
+	ldi.dw ex2, 40
+	ldi.dw ix, setup_error_msg
+	call print_window
+	inc a1
+	str.dw a1, [0x002006C]
+	ldi.b xl1, 0xF4
+	str.b xl1, [0x0002001B]
+	str.dw a0, [0x00020068]
+	ldi.dw ix, setup_error0
+	call print
+	str.dw a0, [0x00020068]
+	ldi.dw ix, setup_error1
+	call print
+	call wait_key
+	jmpr r0
+
+	; EX4 = N
+	; EX5 = X
+	; EX1 = Result
+calc_percent:
+	push ex4
+	cmp ex4, r0
+	jmp.eq calc_percent_end
+	mul.dw ex4, 100
+	div ex4, ex5
+	copy ex1, ex4
+calc_percent_end:
+	pop ex4
+	ret
+
+wait_key:
+    lod.b xl7, [0x0002000B]
+    cmp.b xl7, 0x00
+    jmp.eq wait_key
+    ret
+
+redraw:
+    push ex1
+    push a0
+    push a1
+    ldi.b xl1, 0x17
+    str.b xl1, [0x0002001B]
+    ldi.b xl1, 0xB0
+    lod.dw a0, [0x00020060]
+    lod.dw a1, [0x00020064]
+    dec a1
+    dec a1
+    mul a0, a1
+    str.dw r0, [0x00020068]
+    xor a1, a1
+    inc a1
+    str.dw a1, [0x0002006C]
+redraw_l:
+    str.b xl1, [0x00020018]
+    dec a0
+    jmp.nz redraw_l
+    pop a1
+    pop a0
+    pop ex1
+    ret
+
+; ex1 = progress (0..100)
+; a1 = header text ptr
+; a2 = text above bar ptr
+draw_progress:
+	push fl
+	push ix
+	push iy
+	push a0
+	push a1
+	push a2
+	push a3
+	push ex1
+	push ex2
+	push ex3
+	push ex4
+	str.dw ex1, [0x00082200]
+	str.dw a1, [0x00082204]
+	str.dw a2, [0x00082208]
+	lod.dw ex1, [0x00082200]
+	cmp ex1, r0
+	jmp.ge draw_progress_lo_ok
+	xor ex1, ex1
+	str.dw ex1, [0x00082200]
+draw_progress_lo_ok:
+	cmp.dw ex1, 100
+	jmp.ls draw_progress_hi_ok
+	ldi.dw ex1, 100
+	str.dw ex1, [0x00082200]
+draw_progress_hi_ok:
+	call redraw
+	ldi.dw ex1, 5
+	ldi.dw ex2, 50
+	lod.dw ix, [0x00082204]
+	call print_window
+	str.dw a0, [0x0008220C]
+	str.dw a1, [0x00082210]
+	ldi.b xl3, 0x05
+	str.b xl3, [0x00020019]
+	ldi.b xl6, 0xF0
+	str.b xl6, [0x0002001B]
+	lod.dw a0, [0x0008220C]
+	add.dw a0, 2
+	lod.dw a1, [0x00082210]
+	inc a1
+	str.dw a0, [0x00020068]
+	str.dw a1, [0x0002006C]
+	lod.dw ix, [0x00082208]
+	ldi.dw ex4, 46
+draw_progress_text:
+	lod.b xl5, [ix]
+	cmp.b xl5, 0x00
+	jmp.eq draw_progress_track
+	cmp ex4, r0
+	jmp.eq draw_progress_track
+	str.b xl5, [0x00020018]
+	inc ix
+	dec ex4
+	jmp draw_progress_text
+draw_progress_track:
+	lod.dw ex1, [0x00082200]
+	mul.dw ex1, 46
+	div.dw ex1, 100
+	str.dw ex1, [0x00082214]
+	ldi.b xl6, 0x87
+	str.b xl6, [0x0002001B]
+	lod.dw a0, [0x0008220C]
+	add.dw a0, 2
+	lod.dw a1, [0x00082210]
+	add.dw a1, 2
+	str.dw a0, [0x00020068]
+	str.dw a1, [0x0002006C]
+	ldi.b xl5, 0x20
+	ldi.dw ex3, 46
+draw_progress_track_l:
+	str.b xl5, [0x00020018]
+	dec ex3
+	jmp.nz draw_progress_track_l
+	lod.dw ex3, [0x00082214]
+	cmp ex3, r0
+	jmp.eq draw_progress_pct
+	ldi.b xl6, 0x3F
+	str.b xl6, [0x0002001B]
+	lod.dw a0, [0x0008220C]
+	add.dw a0, 2
+	str.dw a0, [0x00020068]
+	lod.dw a1, [0x00082210]
+	add.dw a1, 2
+	str.dw a1, [0x0002006C]
+	ldi.b xl5, 0x20
+draw_progress_fill_l:
+	str.b xl5, [0x00020018]
+	dec ex3
+	jmp.nz draw_progress_fill_l
+draw_progress_pct:
+	lod.dw ex1, [0x00082200]
+	ldi.dw iy, 0x00082218
+	xor ex4, ex4
+	copy ex2, ex1
+	div.dw ex2, 100
+	rem.dw ex1, 100
+	cmp ex2, r0
+	jmp.eq draw_progress_pct_tens
+	add.b xl2, 0x30
+	str.b xl2, [iy]
+	inc iy
+	ldi.b xl4, 1
+draw_progress_pct_tens:
+	copy ex3, ex1
+	div.dw ex3, 10
+	rem.dw ex1, 10
+	cmp ex3, r0
+	jmp.ne draw_progress_pct_tens_emit
+	cmp ex4, r0
+	jmp.eq draw_progress_pct_ones
+draw_progress_pct_tens_emit:
+	add.b xl3, 0x30
+	str.b xl3, [iy]
+	inc iy
+	ldi.b xl4, 1
+draw_progress_pct_ones:
+	add.b xl1, 0x30
+	str.b xl1, [iy]
+	inc iy
+	ldi.b xl5, 0x25
+	str.b xl5, [iy]
+	inc iy
+	str.b r0, [iy]
+	ldi.dw ix, 0x00082218
+	xor ex2, ex2
+draw_progress_pct_len:
+	lod.b xl5, [ix]
+	cmp.b xl5, 0x00
+	jmp.eq draw_progress_pct_pos
+	inc ix
+	inc ex2
+	jmp draw_progress_pct_len
+draw_progress_pct_pos:
+	str.dw ex2, [0x00082220]
+	ldi.dw ex3, 46
+	sub ex3, ex2
+	lsr ex3, 1
+	lod.dw a0, [0x0008220C]
+	add.dw a0, 2
+	add a0, ex3
+	str.dw a0, [0x00020068]
+	lod.dw a1, [0x00082210]
+	add.dw a1, 2
+	str.dw a1, [0x0002006C]
+	ldi.dw ix, 0x00082218
+draw_progress_pct_out:
+	lod.b xl5, [ix]
+	cmp.b xl5, 0x00
+	jmp.eq draw_progress_done
+	lod.dw ex1, [0x00082214]
+	cmp ex3, ex1
+	jmp.ge draw_progress_pct_empty
+	ldi.b xl6, 0x3F
+	str.b xl6, [0x0002001B]
+	jmp draw_progress_pct_put
+draw_progress_pct_empty:
+	ldi.b xl6, 0x87
+	str.b xl6, [0x0002001B]
+draw_progress_pct_put:
+	str.b xl5, [0x00020018]
+	inc ix
+	inc ex3
+	jmp draw_progress_pct_out
+draw_progress_done:
+	ldi.b xl3, 0x04
+	str.b xl3, [0x00020019]
+	ldi.b xl6, 0x07
+	str.b xl6, [0x0002001B]
+	pop ex4
+	pop ex3
+	pop ex2
+	pop ex1
+	pop a3
+	pop a2
+	pop a1
+	pop a0
+	pop iy
+	pop ix
+	pop fl
+	ret
+
+	; EX1 = Height
+	; EX2 = Width
+	; IX = Header
+	; return: A0, A1 = coords inside window (below title bar)
+print_window:
+	push fl
+	push ix
+	push iy
+	push ex1
+	push ex2
+	push a0
+	push a1
+	push a2
+	push a3
+	ldi.b xl3, 0x05
+	str.b xl3, [0x00020019]
+	lod.dw a2, [0x00020060]
+	sub a2, ex2
+	cmp a2, r0
+	jmp.ge print_window_cx
+	xor a2, a2
+	jmp print_window_cxd
+print_window_cx:
+	lsr a2, 1
+print_window_cxd:
+	lod.dw a3, [0x00020064]
+	sub a3, ex1
+	cmp a3, r0
+	jmp.ge print_window_cy
+	xor a3, a3
+	jmp print_window_cyd
+print_window_cy:
+	lsr a3, 1
+print_window_cyd:
+	ldi.b xl6, 0x08
+	str.b xl6, [0x0002001B]
+	ldi.b xl5, 0xB0
+	copy a0, a2
+	add a0, ex2
+	copy a1, a3
+	inc a1
+	copy ex3, ex1
+print_window_shr:
+	str.dw a0, [0x00020068]
+	str.dw a1, [0x0002006C]
+	str.b xl5, [0x00020018]
+	inc a1
+	dec ex3
+	jmp.nz print_window_shr
+	copy a1, a3
+	add a1, ex1
+	copy a0, a2
+	inc a0
+	copy ex3, ex2
+print_window_shb:
+	str.dw a0, [0x00020068]
+	str.dw a1, [0x0002006C]
+	str.b xl5, [0x00020018]
+	inc a0
+	dec ex3
+	jmp.nz print_window_shb
+	ldi.b xl6, 0xF0
+	str.b xl6, [0x0002001B]
+	ldi.b xl5, 0x20
+	copy ex4, ex1
+	dec ex4
+	cmp ex4, r0
+	jmp.eq print_window_title
+	copy a1, a3
+	inc a1
+print_window_body_row:
+	copy a0, a2
+	copy ex3, ex2
+print_window_body_col:
+	str.dw a0, [0x00020068]
+	str.dw a1, [0x0002006C]
+	str.b xl5, [0x00020018]
+	inc a0
+	dec ex3
+	jmp.nz print_window_body_col
+	inc a1
+	dec ex4
+	jmp.nz print_window_body_row
+print_window_title:
+	copy a1, a3
+	ldi.b xl6, 0x90
+	str.b xl6, [0x0002001B]
+	ldi.b xl5, 0x20
+	copy a0, a2
+	copy ex3, ex2
+print_window_title_col:
+	str.dw a0, [0x00020068]
+	str.dw a1, [0x0002006C]
+	str.b xl5, [0x00020018]
+	inc a0
+	dec ex3
+	jmp.nz print_window_title_col
+	ldi.b xl6, 0x07
+	str.b xl6, [0x0002001B]
+	ldi.b xl5, 0xF0
+	copy a0, a2
+	str.dw a0, [0x00020068]
+	str.dw a1, [0x0002006C]
+	str.b xl5, [0x00020018]
+	ldi.b xl6, 0x90
+	str.b xl6, [0x0002001B]
+	copy iy, ix
+	xor ex3, ex3
+print_window_strlen:
+	lod.b xl5, [iy]
+	cmp.b xl5, 0x00
+	jmp.eq print_window_len_done
+	inc iy
+	inc ex3
+	jmp print_window_strlen
+print_window_len_done:
+	cmp ex3, r0
+	jmp.eq print_window_finish
+	copy ex4, ex2
+	sub ex4, ex3
+	cmp ex4, r0
+	jmp.gr print_window_half
+	xor ex4, ex4
+	jmp print_window_start
+print_window_half:
+	lsr ex4, 1
+print_window_start:
+	copy a0, a2
+	add a0, ex4
+	copy a1, a3
+	copy ex4, a2
+	add ex4, ex2
+print_window_text:
+	lod.b xl5, [ix]
+	cmp.b xl5, 0x00
+	jmp.eq print_window_finish
+	cmp a0, ex4
+	jmp.ge print_window_finish
+	str.dw a0, [0x00020068]
+	str.dw a1, [0x0002006C]
+	str.b xl5, [0x00020018]
+	inc ix
+	inc a0
+	jmp print_window_text
+print_window_finish:
+	copy ex1, a2
+	copy ex2, a3
+	inc ex2
+	ldi.b xl3, 0x04
+	str.b xl3, [0x00020019]
+print_window_end:
+	pop a3
+	pop a2
+	pop a1
+	pop a0
+	copy a0, ex1
+	copy a1, ex2
+	pop ex2
+	pop ex1
+	pop iy
+	pop ix
+	pop fl
+	ret
+
+print:
+    push fl
+    push ex1
+print_l:
+    lod.b xl1, [ix]
+    inc ix
+    cmp xl1, r0
+    jmp.eq print_end
+    str.b xl1, [0x00020018]
+    jmp print_l
+print_end:
+    pop ex1
+    pop fl
+    ret
+
+print_unary:
+    push fl
+print_unary_l:
+    str.b xl7, [0x00020018]
+    dec xl6
+    jmp.nz print_unary_l
+    pop fl
+    ret
+
+    ; ex1 = value
+dw2d:
+    push fl
+	push ex4
+    push ex3
+    push ex2
+    push ex1
+    copy ex3, ex1
+    xor ex4, ex4
+dw2d_l:
+	copy ex2, ex3
+    div.dw ex3, 10
+    rem.dw ex2, 10
+    copy ex1, ex2
+    add.b xl1, 0x30
+    push xl1
+    inc ex4
+    cmp.dw ex3, 0x00000000
+    jmp.nz dw2d_l
+dw2d_decout:
+    dec ex4
+    pop xl1
+    str.b xl1, [0x00020018]
+    jmp.nz dw2d_decout
+    pop ex1
+    pop ex2
+    pop ex3
+    pop ex4
+    pop fl
+	ret
+
+    ; ex1 = val
+dw2a:
+    push ex1
+    push ex2
+    ldi.dw ex2, 4
+dw2a_l:
+    rol ex1, 8
+    call h2a
+    dec ex2
+    jmp.nz dw2a_l
+dw2a_end:
+    pop ex2
+    pop ex1
+    ret
+
+    ; xl1 = byte
+h2a:
+    push fl
+    push ex1
+    push ex2
+    push ex3
+    ldi.b xl3, 0x0F
+    copy xl2, xl1
+    and xl1, xl3
+    lsr xl2, 4
+    ldi.b xl3, 0x09
+    cmp xl2, xl3
+    jmp.gr h2a_low
+    add.b xl2, 0x30
+    jmp h2a_low_skip0
+h2a_low:
+    add.b xl2, 0x37
+h2a_low_skip0:
+    cmp xl1, xl3
+    jmp.gr h2a_high
+    add.b xl1, 0x30
+    jmp h2a_high_skip0
+h2a_high:
+    add.b xl1, 0x37
+h2a_high_skip0:
+    str.b xl2, [0x00020018]
+    str.b xl1, [0x00020018]
+    pop ex3
+    pop ex2
+    pop ex1
+    pop fl
+    ret
+
+setup_msg: .db " 48-DOS 1.0 Setup", 0
+setup_navigation: .db " ESC = Exit setup   WASD = Navigation", 0
+setup_welcome: .db " Welcome to 48-DOS 1.0 Setup", 10, 0
+setup_line0: .db " This setup will guide you through", 10, 0
+setup_line1: .db " the installation.", 10, 10, 0
+setup_warning0: .db " WARNING: This process will format", 10, 0
+setup_warning1: .db " the target disk as DWFS and erase", 10, 0
+setup_warning2: .db " all existing data.", 10, 0
+setup_warning3: .db " Make sure you backed up any important", 10, 0
+setup_warning4: .db " files become proceeding.", 10, 10, 0
+setup_key0: .db 0x20, 0x10, " Press ENTER to continue", 10, 0
+setup_key1: .db 0x20, 0x10, " Press ESC to cancel", 0
+
+setup_req0: .db " 48-DOS System requirements", 10, 0
+setup_req1: .db " CPU: IST i80148 @ 6MHz", 10, 0
+setup_req2: .db " RAM: 1024Kb", 10, 0
+setup_req3: .db " Disk: 4096kb", 10, 0
+setup_req4: .db " Graphics: CVA", 10, 10, 0
+
+setup_error_msg: .db "ERROR", 0
+setup_error0: .db " An error occurred while copying files!", 10, 0
+setup_error1: .db " Press any key to reboot", 0
+
+setup_sel: .db " Select disk:", 10, 0
+setup_sel0: .db 0x20, 0x10, " Press ENTER to select", 10, 0
+setup_sdhead: .db 0x20, 0x20, "#D  #Sectors    #F #Signature", 10, 0
+setup_bt: .db "Bt", 0
+setup_0x: .db "0x", 0
+
+btmgr48d_src: .db "?:", 0x5C, "btmgr48d.sys", 0
+btmgr48d_dest: .db "?:", 0x5C, "bootmgr.bin", 0
+kernel_src: .db "?:", 0x5C, "kernel.sys", 0
+shell_src: .db "?:", 0x5C, "shell.sys", 0
+disk_dest: .db "?:", 0x5C, 0
+
+setup_formatting: .db "Formating disk . . .", 0
+setup_mounting: .db "Mounting DWFS . . .", 0
+setup_cfiles: .db "Copying files . . .", 0
+
+setup_pls: .db " Remove the install disk and press ENTER", 10, 0
+setup_warning: .db "WARNING", 0
+setup_ending: .db "Installation successful", 0
+setup_suc: .db "Press any key, or rebooting in 15 seconds...", 0
+
+setup_fmsg: .db "|      Formating disk", 0
+setup_mmsg: .db "|       Mounting DWFS", 0
+setup_cbmg: .db "| Copying bootmgr.bin", 0
+setup_krnl: .db "|  Copying kernel.sys", 0
+setup_shll: .db "|   Copying shell.sys", 0
+setup_iend: .db "| Installation ending", 0
+
+c816_00: .dd 0x00000000, 0x00000000, 0x00000000, 0x00000000
+c816_01: .dd 0x0000007E, 0x81A58181, 0xBD998181, 0x7E000000
+c816_02: .dd 0x0000007E, 0xFFDBFFFF, 0xC3E7FFFF, 0x7E000000
+c816_03: .dd 0x00000000, 0x006CFEFE, 0xFEFE7C38, 0x10000000
+c816_04: .dd 0x00000000, 0x0010387C, 0xFE7C3810, 0x00000000
+c816_05: .dd 0x00000000, 0x183C3CE7, 0xE7E71818, 0x3C000000
+c816_06: .dd 0x00000000, 0x183C7EFF, 0xFF7E1818, 0x3C000000
+c816_07: .dd 0x00000000, 0x0000183C, 0x3C180000, 0x00000000
+c816_08: .dd 0x00000000, 0x00000000, 0x00000000, 0x00000000
+c816_09: .dd 0x00000000, 0x003C6642, 0x42663C00, 0x00000000
+c816_0A: .dd 0x00000000, 0x00000000, 0x00000000, 0x00000000
+c816_0B: .dd 0x00001E0E, 0x1A3278CC, 0xCCCCCC78, 0x00000000
+c816_0C: .dd 0x00003C66, 0x6666663C, 0x187E1818, 0x00000000
+c816_0D: .dd 0x003F333F, 0x30303030, 0x70F0E000, 0x00000000
+c816_0E: .dd 0x007F637F, 0x63636363, 0x67E7E6C0, 0x00000000
+c816_0F: .dd 0x00001818, 0xDB3CE73C, 0xDB181800, 0x00000000
+c816_10: .dd 0x000080C0, 0xE0F0F8FC, 0xF8F0E0C0, 0x80000000
+c816_11: .dd 0x00000206, 0x0E1E3E7E, 0x3E1E0E06, 0x02000000
+c816_12: .dd 0x00000018, 0x3C7E1818, 0x187E3C18, 0x00000000
+c816_13: .dd 0x00000066, 0x66666666, 0x66660066, 0x66000000
+c816_14: .dd 0x0000007E, 0xDADADA7A, 0x1A1A1A1A, 0x1A000000
+c816_15: .dd 0x00007CC6, 0x60386CC6, 0xC66C380C, 0xC67C0000
+c816_16: .dd 0x00000000, 0x00000000, 0x00FEFEFE, 0xFE000000
+c816_17: .dd 0x00000018, 0x3C7E1818, 0x187E3C18, 0x7E000000
+c816_18: .dd 0x00000018, 0x3C7E1818, 0x18181818, 0x18000000
+c816_19: .dd 0x00000018, 0x18181818, 0x18187E3C, 0x18000000
+c816_1A: .dd 0x00000000, 0x0000180C, 0xFE0C1800, 0x00000000
+c816_1B: .dd 0x00000000, 0x00003060, 0xFE603000, 0x00000000
+c816_1C: .dd 0x00000000, 0x000000C0, 0xC0C0FE00, 0x00000000
+c816_1D: .dd 0x00000000, 0x00002466, 0xFF662400, 0x00000000
+c816_1E: .dd 0x00000000, 0x00103838, 0x7C7CFEFE, 0x00000000
+c816_1F: .dd 0x00000000, 0x00FEFE7C, 0x7C383810, 0x00000000

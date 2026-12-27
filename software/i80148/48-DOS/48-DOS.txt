@@ -1,0 +1,464 @@
+
+  48-DOS Functions
+ ==================
+    0x00082808 - run_app                 ; run program
+    0x0008280C - end_app                 ; end program with exit/error code
+    0x00082810 - load_file               ; load program and get base address
+    0x00082814 - print_string            ; output string
+    0x00082818 - reserved
+    0x0008281C - print_char              ; output one character
+    0x00082820 - print_chars             ; output N characters
+    0x00082824 - reserved
+    0x00082828 - change_dir              ; change directory
+    0x0008282C - current_path            ; get current directory path
+    0x00082830 - create_file             ; create empty file
+    0x00082834 - delete_file             ; delete file
+    0x00082838 - delete_dir              ; delete directory with files
+    0x0008283C - rename_file             ; rename file
+    0x00082840 - check_mem               ; get free convectional memory value
+    0x00082844 - copy_file               ; copy file
+    0x00082848 - reserved
+    0x0008284C - update_file             ; update file
+    0x00082850 - create_dir              ; create directory
+    0x00082854 - set_pos                 ; Set cursor position
+    0x00082858 - get_res                 ; Get resolution
+    0x0008285C - chk_uptime              ; Check uptime
+    0x00082860 - resolver                ; Call resolver
+    0x00082864 - change_disk             ; Change disk
+    0x00082868 - dir_list                ; Get directory files list
+    0x0008286C - cmp_str                 ; Compare strings
+    0x00082870 - ren_dir                 ; Rename directory
+    0x00082874 - expand_file             ; Expand file
+    0x00082878 - shrink_file             ; Shrink file
+    0x0008287C - set_attr                ; Set attributes
+    0x00082880 - rm_attr                 ; Remove attributes
+    0x00082884 - malloc                  ; Memory allocation
+    0x00082888 - mfree                   ; Memory deallocation
+
+  run_app
+ -------------
+    Base: 0x00082808
+    Description: Load program and execute
+    Arguments:
+	   Input   IX = Path pointer
+              A0 = Memory base
+	   Output  EX7 = Error code / Exit code
+
+  end_app
+ -------------
+    Base: 0x0008280C
+    Description: End program execution
+    Arguments:
+	   Input   EX7 = Exit code
+
+  load_file
+ -----------
+    Base: 0x00082810
+    Description: Load file
+    Arguments:
+	   Input   IX = Path pointer
+	           IY = Destination
+	           EX1 = File cluster offset
+			   EX2 = Cluster count
+	   Output  EX7 = Error code
+
+  print_string
+ --------------
+    Base: 0x00082814
+    Description: Print string with terminator \0
+    Arguments:
+	   Input   IX = String pointer
+
+  read_string
+ -------------
+    Base: 0x00082818
+    Description: Read string from keyboard to buffer
+    Arguments:
+	   Input   IX = Buffer pointer
+	   Output  EX7 = Length of string / Error code
+
+  print_char
+ ------------
+    Base: 0x0008281C
+    Description: Print one character
+    Arguments:
+	   Input   XL7 = Character
+
+  print_chars
+ -------------
+    Base: 0x00082820
+    Description: Print N characters
+    Arguments:
+	   Input   XL7 = Character
+	           XL6 = Number of characters
+
+  read_char_echo
+ ----------------
+    Base: 0x00082824
+    Description: Read one character with echo
+    Arguments:
+	   Output  XL7 = Character
+
+  change_directory
+ ------------------
+    Base: 0x00082828
+    Description: Change current directory
+    Arguments:
+	   Input   IX = Path pointer
+	   Output  EX7 = Error code
+
+  current_path
+ --------------
+    Base: 0x0008282C
+    Description: Get current directory path
+    Arguments:
+	   Input   IX = Buffer pointer
+      Output  EX7 = Error code
+
+  create_file
+ -------------
+    Base: 0x00082830
+    Description: Create new file
+    Arguments:
+	   Input   IX = Path pointer
+	   Output  EX7 = Error code
+
+  delete_file
+ -------------
+    Base: 0x00082834
+    Description: Delete file
+    Arguments:
+	   Input   IX = Path pointer
+	   Output  EX7 = Error code
+
+  delete_dir
+ ------------
+    Base: 0x00082838
+    Description: Delete directory with files
+    Arguments:
+	   Input   IX = Path pointer
+	   Output  EX7 = Error code
+
+  rename_file
+ -------------
+    Base: 0x0008283C
+    Description: Rename file
+    Arguments:
+	   Input   IX = Old path pointer
+	           IY = New name pointer
+	   Output  EX7 = Error code
+
+  check_mem
+ -----------
+    Base: 0x00082840
+    Description: Get available memory size
+    Arguments:
+	   Output  EX1 = Available memory in bytes
+	   
+  copy_file
+ -----------
+    Base: 0x00082844
+    Description: Copy file
+    Arguments:
+	   Input   IX = File path ptr
+	           IY = File path destination
+	   Output  EX7 = Error code
+	   
+  rep_file
+ ----------
+    Base: 0x00082848
+    Description: Replace file
+    Arguments:
+	   Input   IX = Source file ptr
+	           IY = Destination file ptr
+	   Output  EX7 = Error code
+ 
+  update_file
+ -------------
+    Base: 0x0008284C
+    Description: Rewrite a part of file
+    Arguments:
+	   Input   IX = File path ptr
+	           IY = Memory source (base)
+			     EX1 = File cluster offset
+			     EX2 = File cluster count
+	   Output  EX7 = Error code
+
+  create_dir
+ ------------
+    Base: 0x00082850
+    Description: Create empty directory
+    Arguments:
+	   Input   IX = Directory path
+	   Output  EX7 = Error code
+
+  set_pos
+ ---------
+    Base: 0x00082854
+    Description: Set cursor position
+    Arguments:
+      Input   EX1 = Pos X
+              EX2 = Pos Y
+      Output  EX7 = Error code
+ 
+  get_res
+ ---------
+    Base: 0x00082858
+    Description: Get text mode resolution
+    Arguments:
+      Input   EX1 = Resolution X
+              EX2 = Resolution Y
+
+  chk_uptime
+ ------------
+    Base: 0x0008285C
+    Description: Check runtime
+    Arguments:
+      Input   EX1 = Runtime
+
+  resolver
+ ----------
+    Base: 0x00082860
+    Description: Call path resolver
+    Arguments:
+      Input   IX = Path ptr
+      Output  EX7 = Error code
+              0x00082100-0x000821FF = Full path string
+              0x00082500-0x0008251F = Last valid directory entry
+              0x00082520-0x0008253F = Destination file entry
+              0x00082540 = Destination disk ptr
+              0x00082580-0x0008259F = Current directory backup entry
+              0x000825A0 = Current disk ptr
+
+  change_disk
+ -------------
+    Base: 0x00082864
+    Description: Change disk
+    Arguments:
+      Input   IY = String ptr
+      Output  EX& = Error code
+
+  dir_list
+ ----------
+    Base: 0x00082868
+    Description: Get directory list
+    Arguments:
+      Input   IX = Path ptr
+      Output  EX7 = Error code
+              IY = Destination (address)
+
+  cmp_str
+ ---------
+    Base: 0x0008286C
+    Description: Compare strings
+    Arguments:
+      Input   IX = String A
+              IY = String B
+      Output  FL || 0x01 (Set carry flag if equals)
+
+  ren_dir
+ ---------
+    Base: 0x00082870
+    Description: Rename directory
+    Arguments:
+      Input   IX = Source directory ptr
+              IY = New directory name
+      Output  EX7 = Error code
+
+  expand_file
+ -------------
+    Base: 0x00082874
+    Description: Expand file
+    Arguments:
+      Input   IX = File ptr
+              EX1 = Cluster ctr
+      Output  EX7 = Error code
+
+  shrink_file
+ -------------
+    Base: 0x00082878
+    Description: Shrink file
+    Arguments:
+      Input   IX = File ptr
+              EX1 = Cluster ctr
+      Output  EX7 = Error code
+
+  set_attr
+ ----------
+    Base: 0x0008287C
+    Description: Set attributes
+    Arguments:
+      Input   IX = Source directory ptr
+              XL1 = Attrib mask
+      Output  EX7 = Error code
+
+  rm_attr
+ ---------
+    Base: 0x00082880
+    Description: Remove attributes
+    Arguments:
+      Input   IX = Source directory ptr
+              XL1 = Attrib mask
+      Output  EX7 = Error code
+
+  malloc
+ --------
+    Base: 0x00082884
+    Description: Memory allocation
+    Arguments:
+      Input   EX1 = Memory blocks count (4096 bytes by block)
+      Output  EX7 = Error code
+
+  mfree
+ --------
+    Base: 0x00082888
+    Description: Memory deallocation
+    Arguments:
+      Input   EX1 = Memory blocks count (4096 bytes by block)
+      Output  EX7 = Error code
+
+
+  Memory mapping and variables
+ ==============================
+    #Base        #Description
+    0x00082000   Bootloader, Global system variables
+    0x00082800   Kernel
+    0x00092800   Shell
+    0x000A2800   Legacy entry point
+    0x00100000   EXM entry point
+ 
+  Global Variables
+ ------------------
+    #Base        #Size   #Name      #Description
+    0x00082000   256b    CurPath    Current path
+    0x00082100   256b    2ndPath    Secondary path
+    0x00082200   512b    TempBuf    Temporary buffer
+    0x00082300   256b    CmdBuf     Command buffer
+    0x00082400   256b    RslvTmBf   Resolver temporary buffer
+    0x00082500   256b    ResBlock   Result block
+    0x00082600   64b     ArgPtrs    Argument pointers
+    0x00082640   1b      ArgCtr     Argument counters
+    0x00082641   1b      CmdLen     Command lenght
+    0x00082642   1b      CurDrive   Current drive pointer
+    0x00082643   1b      CurDrvFl   Current drive flags
+    0x00082644   4b      CurDirCl   Current dir cluster
+    0x00082648   4b      2ndDirCl   Secondary dir cluster
+    0x0008264C   4b      DOSVer     DOS Version
+    0x00082650   4b      LastErr    Last error code
+    0x00082654   4b      LastExCd   Last exit code
+    0x00082658   4b      AvailMem   Available memory (bytes)
+    0x0008265C   1b      DOSFlags   DOS state flags (bit #0 = TSR Flag)
+    0x0008265D   1b      -
+    0x0008265E   1b      CurPathL   Current path lenght
+    0x0008265F   1b      2ndPathL   Secondary path lenght
+    0x00082660   4b      TickBoot   RTC value since boot
+    0x00082664   4b      MemPtr     Memory pointer
+    0x00082668   4b      ProgSize   Program size (in clusters)
+    0x0008266C   4b      ProgBase   Program allocation base address
+    0x00082670   256b    TSRDT      TSR descriptor table
+ 
+  Error and exit codes standard
+ ===============================
+  dword: XX XX XX XX
+         ^^^^^^^^ ^^
+		 ExCode   ErCode
+		 
+ -# ExCode - Exit code
+ -# ErCode - Error code
+ 
+  Error codes value
+ -------------------
+    000 (0x00) - no errors
+    001 (0x01) - file not found
+    002 (0x02) - no access/operation canceled
+    003 (0x03) - the disk is full
+    004 (0x04) - mounting error
+    005 (0x05) - formating error
+    006 (0x06) - disk timed out
+    007 (0x07) - bad sector
+    008 (0x08) - cache ptr out of bounds
+    009 (0x09) - this file already exist
+    010 (0x0A) - directory is full
+    011 (0x0B) - file name is too long
+    012 (0x0C) - file extenstion is too long
+    013 (0x0D) - out of bounds
+    014 (0x0E) - directory not found
+    015 (0x0F) - this directory contains files
+    016 (0x10) - the chain is damaged
+    032 (0x20) - unknown exception
+    033 (0x21) - out of memory
+    034 (0x22) - invalid parameter
+    035 (0x23) - invalid path format
+    036 (0x24) - invalid drive
+    037 (0x25) - invalid name
+    038 (0x26) - buffer too small
+    039 (0x27) - file is read-only
+    040 (0x28) - file is open
+    041 (0x29) - file is corrupted
+    042 (0x2A) - invalid file format
+    043 (0x2B) - invalid handle
+    044 (0x2C) - disk not ready
+    045 (0x2D) - device error
+    046 (0x2E) - keyboard error
+    047 (0x2F) - display error
+    048 (0x30) - internal error
+    049 (0x31) - unknown command
+    050 (0x32) - wrong mode	
+    051 (0x33) - invalid position
+    052 (0x34) - unknown file system
+	 053 (0x35) - path to long
+    054 (0x36) - not executable file
+    055 (0x37) - allocation error
+	
+  Base root and system directory organization
+ =============================================
+	\root
+     ├─── bootmgr.bin
+     ├─── cmdkeys.dat
+     ├─── kernel.sys
+     ├─── shell.hef
+     ├─── \demos
+     ├─── \dos
+     └─── \utils
+
+ 
+  Internal commands and arguments
+ =================================
+    cls                                    ; Clear screen
+    help/?                                 ; Get command list
+    type         <path>                    ; Dispay file content
+    echo         <text>                    ; Print string
+    ver                                    ; Check 48-DOS version 
+    mem                                    ; View memory data
+    date/d                                 ; Date
+    time/t                                 ; Time
+    dtime/dt                               ; Date and time
+    run          <path> <custom_args>      ; Execute program
+    make/mk      <path>                    ; Create file
+    delete/del   <path>                    ; Delete file
+    xdel         <path>                    ; Extended delete
+    cd           <path>                    ; Go to directory
+    dir          <path>                    ; Files list
+    mkdir/md     <path\name>               ; Create directory
+    rmdir/rd     <path\name>               ; Remove directory
+    rename/ren   <path> <new_name>         ; Rename file
+    rdir         <path> <new_name>         ; Rename directory
+    copy         <path_src> <path_dest>    ; Copy file
+    xcopy        <path_src> <path_dest>    ; Extended copy
+    mode/m       <imm8>                    ; Change text mode
+    color        <bg/fg>                   ; Change color (hex)
+    dump         <base> <size>             ; View memory
+    memwr/mwr    <base> <bytes>            ; Write memory
+    rdump                                  ; Get registers dump, SP and FL
+    config/cfg                             ; Get DOSVer, Installed memory, current disk
+    dskinfo                                ; Get disk list
+    fsinfo                                 ; File system info
+    memmap/mmap                            ; Get memory map
+    disk         <disk>                    ; Change disk
+    charmap/chmp                           ; View character map
+    shutdown/off                           ; Call shutdown
+    reboot                                 ; Call reboot
+    rmattr/rmat  <bin>                     ; Remove attributes
+    sattr/sat    <bin>                     ; Set attributes
+    expand/xpan  <path> <size>             ; Expand file
+    shrink/shr   <path> <size>             ; Shrink file
