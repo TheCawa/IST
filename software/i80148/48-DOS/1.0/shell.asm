@@ -2,7 +2,7 @@
 
 .TEXT
 init:
-    ldi.dw sp, 0x00040000
+    ldi.dw sp, 0x000A2800
     ldi.b xl1, 0x01
     str.b xl1, [0x00020019]
 
@@ -758,7 +758,7 @@ cmd_dir_load:
 	cmp ex5, r0
 	jmp.eq cmd_dir_current
 	copy ix, ex5
-	ldi.dw iy, 0x0004F000
+	ldi.dw iy, 0x000A3000
 	lod.dw a0, [0x00082868]
 	callr a0
 	cmp.b xl7, 1
@@ -778,7 +778,7 @@ cmd_dir_load:
 	jmp cmd_dir_print
 cmd_dir_current:
 	ldi.dw ix, 0x00080000
-	ldi.dw iy, 0x0004F000
+	ldi.dw iy, 0x000A3000
 	xor a0, a0
 	ldi.dw ex2, 4096
 cmd_dir_current_l:
@@ -790,7 +790,7 @@ cmd_dir_current_l:
 cmd_dir_print:
 	ldi.dw ix, dir_header
 	call print
-	ldi.dw iy, 0x0004F000
+	ldi.dw iy, 0x000A3000
 	ldi.dw ex3, 128
 	xor ex6, ex6
 cmd_dir_rec:
@@ -1817,7 +1817,7 @@ cmd_dskinfo_l:
     call dw2d
     str.dw ex7, [0x00020068]
     pop ex7
-    ldi.dw ix, 0x0004FC00
+    ldi.dw ix, 0x000A3C00
     push ex2
     push ex3
     xor ex2, ex2
@@ -1827,7 +1827,7 @@ cmd_dskinfo_l:
     callr a0
     pop ex3
     pop ex2
-    ldi.dw ix, 0x0004FC00
+    ldi.dw ix, 0x000A3C00
     lod.dw ex1, [ix+4]
     push ex7 
     lod.dw ex7, [0x00020068]
@@ -1851,7 +1851,7 @@ cmd_dskinfo_skip0:
     add.dw ex7, 8
     str.dw ex7, [0x00020068]
     pop ex7
-    ldi.dw ix, 0x0004FC00
+    ldi.dw ix, 0x000A3C00
     lod.dw ex1, [ix]
     cmp.dw ex1, 0xB007AB1E
     jmp.ne cmd_dskinfo_skip1
@@ -1911,11 +1911,11 @@ cmd_fsinfo_l:
 	xor ex2, ex2
 	xor ex3, ex3
 	inc ex3
-	ldi.dw ix, 0x0004F000
+	ldi.dw ix, 0x000A3000
 	lod.dw a0, [0x00030104]
 	callr a0
 	ldi.dw ex2, 0xFF000000
-	lod.dw ex1, [0x0004F004]
+	lod.dw ex1, [0x000A3004]
 	and ex1, ex2
 	cmp.dw ex1, 0x9B000000
 	pop a0
@@ -2797,7 +2797,7 @@ config_dwfs: .db 10, "0x00060000-0x00081FFF = File system"
 config_gsvt: .db 10, "0x00082000-0x000827FF = DOS Block"
 config_krnl: .db 10, "0x00082800-0x000927FF = Kernel"
 config_shll: .db 10, "0x00092800-0x000A27FF = Shell"
-config_lenp: .db 10, "0x000A2800 = Legacy entry point"
+config_lenp: .db 10, "0x000A4000 = Legacy entry point"
 config_hmep: .db 10, "0x00100000 = High entry point", 10, 0
 
 dskinfo_listing: .db 10, " Disk listing", 10, 0

@@ -53,7 +53,7 @@ var_l:
     str.dw ex1, [0x00082660]
     lod.dw ex1, [0x00020116]
     str.b xl1, [0x00082642]
-    ldi.dw ix, 0x000A2800
+    ldi.dw ix, 0x000A4000
     str.dw ix, [0x00082664]
 
 charmap_0x1F:
@@ -1528,9 +1528,8 @@ cf_scan_src_sl:
 	jmp cf_scan_src
 cf_scan_src_end:
 	str.dw a1, [0x000825DC]
-	call cf_fat_sync
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -1723,9 +1722,8 @@ cf_parent_current:
 	lod.dw ex2, [0x0008258C]
 	str.dw ex2, [0x000825E4]
 cf_load_parent:
-	call cf_fat_sync
 	lod.b xl1, [0x000825E8]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	lod.dw ex2, [0x000825E4]
 	str.dw ex2, [0x00060098]
 	ldi.dw ix, 0x00080000
@@ -1784,9 +1782,8 @@ cf_loop:
 	lod.b xl2, [0x00020116]
 	cmp ex1, ex2
 	jmp.eq cf_src_drv_ok
-	call cf_fat_sync
 	lod.b xl1, [0x000825D4]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 cf_src_drv_ok:
 	lod.dw ex2, [0x000825D8]
 	str.dw ex2, [0x00060098]
@@ -1796,7 +1793,7 @@ cf_src_drv_ok:
 	lod.dw a0, [0x00060160]
 	callr a0
 	lod.dw ix, [0x000825DC]
-	ldi.dw iy, 0x0004F000
+	ldi.dw iy, 0x000A3000
 	copy ex1, a2
 	xor ex2, ex2
 	inc ex2
@@ -1810,9 +1807,8 @@ cf_src_drv_ok:
 	lod.b xl2, [0x00020116]
 	cmp ex1, ex2
 	jmp.eq cf_dst_drv_ok
-	call cf_fat_sync
 	lod.b xl1, [0x000825E8]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 cf_dst_drv_ok:
 	lod.dw ex2, [0x000825EC]
 	cmp ex2, r0
@@ -1822,7 +1818,7 @@ cf_dst_drv_ok:
 	jmp.gr cf_016
 	xor ex3, ex3
 	inc ex3
-	ldi.dw ix, 0x0004F000
+	ldi.dw ix, 0x000A3000
 	lod.dw a0, [0x00060164]
 	callr a0
 	lod.dw ex2, [0x000825EC]
@@ -1844,9 +1840,8 @@ cf_data_done:
 	lod.b xl2, [0x00020116]
 	cmp ex1, ex2
 	jmp.eq cf_dst_drv_ok2
-	call cf_fat_sync
 	lod.b xl1, [0x000825E8]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 cf_dst_drv_ok2:
 	lod.dw ex2, [0x000825E4]
 	str.dw ex2, [0x00060098]
@@ -1890,9 +1885,8 @@ cf_flush:
 	str.dw ex1, [ix]
 	xor ex7, ex7
 cf_restore:
-	call cf_fat_sync
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -1961,13 +1955,21 @@ cf_052:
 cf_053:
 	ldi.b xl7, 0x35
 	jmp cf_restore
-cf_fat_sync:
+; xl1 = target drive
+cf_select_drive:
 	push a0
 	push ex1
+	push ex2
 	lod.dw a0, [0x00060068]
 	callr a0
+	str.b xl1, [0x00020116]
+	lod.dw ex2, [0x00020118]
+	add.dw ex2, 4095
+	lsr ex2, 12
+	str.dw ex2, [0x00060088]
 	ldi.dw ex1, 0xFFFFFFFF
 	str.dw ex1, [0x0006008C]
+	pop ex2
 	pop ex1
 	pop a0
 	ret
@@ -2211,480 +2213,503 @@ make_dir_053:
 	ldi.b xl7, 0x35
 	jmp make_dir_restore
 
-    ; ix = dir path ptr
-    ; ex7 = error code
+; ix = dir path ptr
+; ex7 = error code
 del_dir:
-    push fl
-    push ix
-    push iy
-    push a0
-    push a1
-    push a2
-    push ex1
-    push ex2
-    push ex3
-    call resolver
-    cmp.b xl7, 1
-    jmp.eq del_dir_014
-    cmp.b xl7, 14
-    jmp.eq del_dir_014
-    cmp.b xl7, 35
-    jmp.eq del_dir_035
-    cmp.b xl7, 36
-    jmp.eq del_dir_036
-    cmp.b xl7, 52
-    jmp.eq del_dir_052
-    cmp.b xl7, 53
-    jmp.eq del_dir_053
-
-    lod.b xl1, [0x0008253F]
-    ldi.b xl2, 0x10
-    and xl1, xl2
-    cmp xl1, xl2
-    jmp.ne del_dir_014
-
-    lod.dw ex2, [0x00020118]
-    add.dw ex2, 4095
-    lsr ex2, 12
-    inc ex2
-    inc ex2
-    lod.dw ex1, [0x0008252C]
-    cmp ex1, ex2
-    jmp.eq del_dir_002
-    lod.dw a2, [0x0008252C]
-
-    copy a0, ix
-    copy a1, ix
+	push fl
+	push ix
+	push iy
+	push a0
+	push a1
+	push a2
+	push ex1
+	push ex2
+	push ex3
+	call resolver
+	cmp.b xl7, 1
+	jmp.eq del_dir_014
+	cmp.b xl7, 14
+	jmp.eq del_dir_014
+	cmp.b xl7, 35
+	jmp.eq del_dir_035
+	cmp.b xl7, 36
+	jmp.eq del_dir_036
+	cmp.b xl7, 52
+	jmp.eq del_dir_052
+	cmp.b xl7, 53
+	jmp.eq del_dir_053
+	lod.b xl1, [0x0008253F]
+	ldi.b xl2, 0x10
+	and xl1, xl2
+	cmp xl1, xl2
+	jmp.ne del_dir_014
+	lod.dw a2, [0x0008252C]
+	copy a0, ix
+	copy a1, ix
 del_dir_scan:
-    lod.b xl1, [a0]
-    cmp.b xl1, 0x00
-    jmp.eq del_dir_scan_end
-    cmp.b xl1, 0x5C
-    jmp.eq del_dir_scan_sl
-    inc a0
-    jmp del_dir_scan
+	lod.b xl1, [a0]
+	cmp.b xl1, 0x00
+	jmp.eq del_dir_scan_end
+	cmp.b xl1, 0x5C
+	jmp.eq del_dir_scan_sl
+	inc a0
+	jmp del_dir_scan
 del_dir_scan_sl:
-    inc a0
-    copy a1, a0
-    jmp del_dir_scan
+	inc a0
+	copy a1, a0
+	jmp del_dir_scan
 del_dir_scan_end:
-
-    ldi.dw iy, 0x00082200
-    copy ex3, a1
-    sub ex3, ix
-    cmp ex3, r0
-    jmp.eq del_dir_parent_current
-    dec ex3
-    xor a0, a0
+	lod.b xl1, [ix]
+	str.b xl1, [0x000825C0]
+	lod.b xl1, [a1]
+	cmp.b xl1, 0x5E
+	jmp.ne del_dir_prefix
+	lod.b xl1, [a1+1]
+	cmp.b xl1, 0x00
+	jmp.eq del_dir_002
+	cmp.b xl1, 0x04
+	jmp.eq del_dir_002
+del_dir_prefix:
+	ldi.dw iy, 0x00082200
+	copy ex3, a1
+	sub ex3, ix
+	cmp ex3, r0
+	jmp.eq del_dir_parent_current
+	dec ex3
+	xor a0, a0
 del_dir_ppath:
-    cmp a0, ex3
-    jmp.ge del_dir_ppath_end
-    lod.b xl1, [ix:a0]
-    str.b xl1, [iy]
-    inc a0
-    inc iy
-    jmp del_dir_ppath
+	cmp a0, ex3
+	jmp.ge del_dir_ppath_end
+	lod.b xl1, [ix:a0]
+	str.b xl1, [iy]
+	inc a0
+	inc iy
+	jmp del_dir_ppath
 del_dir_ppath_end:
-    str.b r0, [iy]
-    lod.b xl1, [0x00082200]
-    cmp.b xl1, 0x00
-    jmp.eq del_dir_parent_current
-    ldi.dw ix, 0x00082200
-    call resolver
-    cmp.b xl7, 0x00
-    jmp.ne del_dir_014
-    lod.b xl1, [0x00082540]
-    str.b xl1, [0x00020116]
-    lod.dw ex2, [0x0008252C]
-    jmp del_dir_load_parent
-
+	str.b r0, [iy]
+	lod.b xl1, [0x00082200]
+	cmp.b xl1, 0x00
+	jmp.ne del_dir_prefix_fix
+	lod.b xl1, [0x000825C0]
+	cmp.b xl1, 0x5C
+	jmp.ne del_dir_parent_current
+	ldi.b xl1, 0x5C
+	str.b xl1, [0x00082200]
+	str.b r0, [0x00082201]
+	jmp del_dir_prefix_resolve
+del_dir_prefix_fix:
+	lod.b xl1, [0x00082201]
+	cmp.b xl1, 0x3A
+	jmp.ne del_dir_prefix_resolve
+	lod.b xl1, [0x00082202]
+	cmp.b xl1, 0x00
+	jmp.ne del_dir_prefix_resolve
+	ldi.b xl1, 0x5C
+	str.b xl1, [0x00082202]
+	str.b r0, [0x00082203]
+del_dir_prefix_resolve:
+	ldi.dw ix, 0x00082200
+	call resolver
+	cmp.b xl7, 0x00
+	jmp.ne del_dir_014
+	lod.b xl1, [0x0008253F]
+	ldi.b xl2, 0x10
+	and xl1, xl2
+	cmp xl1, xl2
+	jmp.ne del_dir_014
+	lod.b xl1, [0x00082540]
+	str.b xl1, [0x00020116]
+	lod.dw ex2, [0x0008252C]
+	jmp del_dir_load_parent
 del_dir_parent_current:
-    lod.b xl1, [0x000825A0]
-    str.b xl1, [0x00020116]
-    lod.dw ex2, [0x0008258C]
-
+	lod.b xl1, [0x000825A0]
+	str.b xl1, [0x00020116]
+	lod.dw ex2, [0x0008258C]
 del_dir_load_parent:
-    str.dw ex2, [0x00060098]
-    ldi.dw ix, 0x00080000
-    xor ex3, ex3
-    inc ex3
-    lod.dw a0, [0x00060160]
-    callr a0
-
-    copy ix, a1
-    lod.dw a0, [0x00060020]
-    callr a0
-    cmp.b xl7, 0x00
-    jmp.eq del_dir_ok
-    cmp.b xl7, 0x01
-    jmp.eq del_dir_014
-    cmp.b xl7, 0x02
-    jmp.eq del_dir_002
-    cmp.b xl7, 0x0F
-    jmp.eq del_dir_015
-    jmp del_dir_restore
-
-del_dir_ok:
-    lod.dw ex2, [0x00060098]
-    ldi.dw ix, 0x00080000
-    xor ex3, ex3
-    inc ex3
-    lod.dw a0, [0x00060160]
-    callr a0
-    copy ix, a1
-    lod.dw a0, [0x00060030]
-    callr a0
-    cmp.b xl7, 0x00
-    jmp.ne del_dir_flush
-    ldi.dw iy, 0x00080000
-    add iy, a7
-    ldi.dw ex1, 32
+	str.dw ex2, [0x00060098]
+	lod.dw ex1, [0x00020118]
+	lsr ex1, 12
+	inc ex1
+	inc ex1
+	cmp a2, ex1
+	jmp.eq del_dir_002
+	ldi.dw ix, 0x00080000
+	xor ex3, ex3
+	inc ex3
+	lod.dw a0, [0x00060160]
+	callr a0
+	copy ix, a1
+	lod.dw a0, [0x00060030]
+	callr a0
+	cmp.b xl7, 1
+	jmp.eq del_dir_014
+	ldi.dw iy, 0x00080000
+	add iy, a7
+	lod.b xl1, [iy+31]
+	ldi.b xl2, 0x10
+	and xl1, xl2
+	cmp xl1, xl2
+	jmp.ne del_dir_014
+	lod.dw a2, [iy+12]
+	copy ex2, a2
+	ldi.dw ix, 0x00081000
+	xor ex3, ex3
+	inc ex3
+	lod.dw a0, [0x00060160]
+	callr a0
+	ldi.dw ix, 0x00081000
+	xor a0, a0
+	ldi.dw ex3, 128
+del_dir_empty_l:
+	lod.b xl1, [ix:a0]
+	cmp.b xl1, 0x00
+	jmp.eq del_dir_empty_next
+	cmp.b xl1, 0x5E
+	jmp.eq del_dir_empty_next
+	jmp del_dir_015
+del_dir_empty_next:
+	add.dw a0, 32
+	dec ex3
+	jmp.nz del_dir_empty_l
+	ldi.dw iy, 0x00080000
+	add iy, a7
+	ldi.dw ex1, 32
 del_dir_clr:
-    str.b r0, [iy]
-    inc iy
-    dec ex1
-    jmp.nz del_dir_clr
-    ldi.dw ix, 0x00060090
-    lod.dw ex1, [ix]
-    ldi.dw ex3, 0x00000002
-    or ex1, ex3
-    str.dw ex1, [ix]
-del_dir_flush:
-    ldi.dw ix, 0x00080000
-    lod.dw ex2, [0x00060098]
-    xor ex3, ex3
-    inc ex3
-    lod.dw a0, [0x00060164]
-    callr a0
-    lod.dw a0, [0x00060068]
-    callr a0
-
-    xor ex7, ex7
-    lod.dw ex1, [0x0008258C]
-    cmp ex1, a2
-    jmp.eq del_dir_root
-    jmp del_dir_restore
-
+	str.b r0, [iy]
+	inc iy
+	dec ex1
+	jmp.nz del_dir_clr
+	ldi.dw ix, 0x00060090
+	lod.dw ex1, [ix]
+	ldi.dw ex3, 0x00000002
+	or ex1, ex3
+	str.dw ex1, [ix]
+	copy ex2, a2
+	lod.dw a0, [0x00060060]
+	callr a0
+	ldi.dw iy, 0x00070000
+	copy ix, a2
+	ldi.dw ex3, 0x00003FFF
+	and ix, ex3
+	lsl ix, 2
+	str.dw r0, [iy:ix]
+	ldi.dw ix, 0x00060090
+	lod.dw ex1, [ix]
+	ldi.dw ex3, 0x00000001
+	or ex1, ex3
+	str.dw ex1, [ix]
+	ldi.dw ix, 0x00080000
+	lod.dw ex2, [0x00060098]
+	xor ex3, ex3
+	inc ex3
+	lod.dw a0, [0x00060164]
+	callr a0
+	lod.dw a0, [0x00060068]
+	callr a0
+	xor ex7, ex7
+	lod.dw ex1, [0x0008258C]
+	cmp ex1, a2
+	jmp.eq del_dir_root
+	jmp del_dir_restore
 del_dir_root:
-    lod.b xl1, [0x000825A0]
-    str.b xl1, [0x00020116]
-    str.b xl1, [0x00082642]
-    lod.dw ex2, [0x00020118]
-    add.dw ex2, 4095
-    lsr ex2, 12
-    inc ex2
-    inc ex2
-    str.dw ex2, [0x00060098]
-    push ex2
-    ldi.dw ix, 0x000600DC
-    ldi.dw iy, 0x000600BC
-    ldi.dw a0, 32
+	lod.b xl1, [0x000825A0]
+	str.b xl1, [0x00020116]
+	str.b xl1, [0x00082642]
+	lod.dw ex2, [0x00020118]
+	lsr ex2, 12
+	inc ex2
+	inc ex2
+	str.dw ex2, [0x00060098]
+	push ex2
+	ldi.dw ix, 0x000600DC
+	ldi.dw iy, 0x000600BC
+	ldi.dw a0, 32
 del_dir_root_cp:
-    lod.b xl1, [ix]
-    str.b xl1, [iy]
-    inc ix
-    inc iy
-    dec a0
-    jmp.nz del_dir_root_cp
-    pop ex2
-    str.dw ex2, [0x000600C8]
-    ldi.dw ix, 0x00080000
-    xor ex3, ex3
-    inc ex3
-    lod.dw a0, [0x00060160]
-    callr a0
-    str.b r0, [0x00082000]
-    str.b r0, [0x0008265E]
-    jmp del_dir_end
-
+	lod.b xl1, [ix]
+	str.b xl1, [iy]
+	inc ix
+	inc iy
+	dec a0
+	jmp.nz del_dir_root_cp
+	pop ex2
+	str.dw ex2, [0x000600C8]
+	ldi.dw ix, 0x00080000
+	xor ex3, ex3
+	inc ex3
+	lod.dw a0, [0x00060160]
+	callr a0
+	str.b r0, [0x00082000]
+	str.b r0, [0x0008265E]
+	jmp del_dir_end
 del_dir_restore:
-    lod.b xl1, [0x000825A0]
-    str.b xl1, [0x00020116]
-    ldi.dw ix, 0x00082580
-    ldi.dw iy, 0x000600BC
-    ldi.dw a0, 32
+	lod.b xl1, [0x000825A0]
+	str.b xl1, [0x00020116]
+	ldi.dw ix, 0x00082580
+	ldi.dw iy, 0x000600BC
+	ldi.dw a0, 32
 del_dir_cp2:
-    lod.b xl1, [ix]
-    str.b xl1, [iy]
-    inc ix
-    inc iy
-    dec a0
-    jmp.nz del_dir_cp2
-    lod.dw ex2, [0x0008258C]
-    str.dw ex2, [0x00060098]
-    ldi.dw ix, 0x00080000
-    xor ex3, ex3
-    inc ex3
-    lod.dw a0, [0x00060160]
-    callr a0
+	lod.b xl1, [ix]
+	str.b xl1, [iy]
+	inc ix
+	inc iy
+	dec a0
+	jmp.nz del_dir_cp2
+	lod.dw ex2, [0x0008258C]
+	str.dw ex2, [0x00060098]
+	ldi.dw ix, 0x00080000
+	xor ex3, ex3
+	inc ex3
+	lod.dw a0, [0x00060160]
+	callr a0
 del_dir_end:
-    pop ex3
-    pop ex2
-    pop ex1
-    pop a2
-    pop a1
-    pop a0
-    pop iy
-    pop ix
-    pop fl
-    ret
-
+	pop ex3
+	pop ex2
+	pop ex1
+	pop a2
+	pop a1
+	pop a0
+	pop iy
+	pop ix
+	pop fl
+	ret
 del_dir_002:
-    ldi.b xl7, 0x02
-    jmp del_dir_restore
+	ldi.b xl7, 0x02
+	jmp del_dir_restore
 del_dir_014:
-    ldi.b xl7, 0x0E
-    jmp del_dir_restore
+	ldi.b xl7, 0x0E
+	jmp del_dir_restore
 del_dir_015:
-    ldi.b xl7, 0x0F
-    jmp del_dir_restore
+	ldi.b xl7, 0x0F
+	jmp del_dir_restore
 del_dir_035:
-    ldi.b xl7, 0x23
-    jmp del_dir_restore
+	ldi.b xl7, 0x23
+	jmp del_dir_restore
 del_dir_036:
-    ldi.b xl7, 0x24
-    jmp del_dir_restore
+	ldi.b xl7, 0x24
+	jmp del_dir_restore
 del_dir_052:
-    ldi.b xl7, 0x34
-    jmp del_dir_restore
+	ldi.b xl7, 0x34
+	jmp del_dir_restore
 del_dir_053:
-    ldi.b xl7, 0x35
-    jmp del_dir_restore
+	ldi.b xl7, 0x35
+	jmp del_dir_restore
 
-    ; ix = path ptr (old name)
-    ; iy = new name ptr
-    ; ex7 = error code
+; ix = path ptr (old name)
+; iy = new name ptr
+; ex7 = error code
 ren_dir:
-    push fl
-    push ix
-    push iy
-    push a0
-    push a1
-    push a2
-    push ex1
-    push ex2
-    push ex3
-    copy a2, iy
-    call resolver
-    cmp.b xl7, 1
-    jmp.eq rd_014
-    cmp.b xl7, 14
-    jmp.eq rd_014
-    cmp.b xl7, 35
-    jmp.eq rd_035
-    cmp.b xl7, 36
-    jmp.eq rd_036
-    cmp.b xl7, 52
-    jmp.eq rd_052
-    cmp.b xl7, 53
-    jmp.eq rd_053
-
-    lod.b xl1, [0x0008253F]
-    ldi.b xl2, 0x10
-    and xl1, xl2
-    cmp xl1, xl2
-    jmp.ne rd_014
-
-    lod.dw ex2, [0x00020118]
-    add.dw ex2, 4095
-    lsr ex2, 12
-    inc ex2
-    inc ex2
-    lod.dw ex1, [0x0008252C]
-    cmp ex1, ex2
-    jmp.eq rd_002
-
-    copy a0, ix
-    copy a1, ix
+	push fl
+	push ix
+	push iy
+	push a0
+	push a1
+	push a2
+	push ex1
+	push ex2
+	push ex3
+	copy a2, iy
+	call resolver
+	cmp.b xl7, 1
+	jmp.eq rd_014
+	cmp.b xl7, 14
+	jmp.eq rd_014
+	cmp.b xl7, 35
+	jmp.eq rd_035
+	cmp.b xl7, 36
+	jmp.eq rd_036
+	cmp.b xl7, 52
+	jmp.eq rd_052
+	cmp.b xl7, 53
+	jmp.eq rd_053
+	lod.b xl1, [0x0008253F]
+	ldi.b xl2, 0x10
+	and xl1, xl2
+	cmp xl1, xl2
+	jmp.ne rd_014
+	lod.dw ex2, [0x00020118]
+	lsr ex2, 12
+	inc ex2
+	inc ex2
+	lod.dw ex1, [0x0008252C]
+	cmp ex1, ex2
+	jmp.eq rd_002
+	copy a0, ix
+	copy a1, ix
 rd_scan:
-    lod.b xl1, [a0]
-    cmp.b xl1, 0x00
-    jmp.eq rd_scan_end
-    cmp.b xl1, 0x5C
-    jmp.eq rd_scan_sl
-    inc a0
-    jmp rd_scan
+	lod.b xl1, [a0]
+	cmp.b xl1, 0x00
+	jmp.eq rd_scan_end
+	cmp.b xl1, 0x5C
+	jmp.eq rd_scan_sl
+	inc a0
+	jmp rd_scan
 rd_scan_sl:
-    inc a0
-    copy a1, a0
-    jmp rd_scan
+	inc a0
+	copy a1, a0
+	jmp rd_scan
 rd_scan_end:
-    lod.b xl1, [a2]
-    cmp.b xl1, 0x00
-    jmp.eq rd_037
-    xor a0, a0
+	lod.b xl1, [a2]
+	cmp.b xl1, 0x00
+	jmp.eq rd_037
+	xor a0, a0
 rd_len_name:
-    lod.b xl1, [a2:a0]
-    cmp.b xl1, 0x00
-    jmp.eq rd_len_ok
-    cmp.b xl1, 0x20
-    jmp.eq rd_len_ok
-    cmp.b xl1, 0x04
-    jmp.eq rd_len_ok
-    cmp.b xl1, 0x2E
-    jmp.eq rd_len_ext
-    inc a0
-    cmp.dw a0, 8
-    jmp.gr rd_011
-    jmp rd_len_name
-rd_len_ext:
-    inc a0
-    xor ex1, ex1
-    xor ex2, ex2
-rd_len_ext_l:
-    lod.b xl1, [a2:a0]
-    cmp.b xl1, 0x00
-    jmp.eq rd_len_ok
-    cmp.b xl1, 0x20
-    jmp.eq rd_len_ok
-    cmp.b xl1, 0x04
-    jmp.eq rd_len_ok
-    inc a0
-    inc ex2
-    cmp.b xl2, 4
-    jmp.gr rd_012
-    jmp rd_len_ext_l
+	lod.b xl1, [a2:a0]
+	cmp.b xl1, 0x00
+	jmp.eq rd_len_ok
+	cmp.b xl1, 0x20
+	jmp.eq rd_len_ok
+	cmp.b xl1, 0x04
+	jmp.eq rd_len_ok
+	cmp.b xl1, 0x2E
+	jmp.eq rd_037
+	inc a0
+	cmp.dw a0, 8
+	jmp.gr rd_011
+	jmp rd_len_name
 rd_len_ok:
-    xor a0, a0
+	xor a0, a0
 rd_eq:
-    lod.b xl1, [a1:a0]
-    lod.b xl2, [a2:a0]
-    cmp xl1, xl2
-    jmp.ne rd_neq
-    inc a0
-    cmp.b xl1, 0x00
-    jmp.ne rd_eq
-    jmp rd_restore
-
+	lod.b xl1, [a1:a0]
+	lod.b xl2, [a2:a0]
+	cmp xl1, xl2
+	jmp.ne rd_neq
+	inc a0
+	cmp.b xl1, 0x00
+	jmp.ne rd_eq
+	jmp rd_restore
 rd_neq:
-    ldi.dw iy, 0x00082200
-    copy ex3, a1
-    sub ex3, ix
-    cmp ex3, r0
-    jmp.eq rd_parent_current
-    dec ex3
-    xor a0, a0
+	ldi.dw iy, 0x00082200
+	copy ex3, a1
+	sub ex3, ix
+	cmp ex3, r0
+	jmp.eq rd_parent_current
+	dec ex3
+	xor a0, a0
 rd_ppath:
-    cmp a0, ex3
-    jmp.ge rd_ppath_end
-    lod.b xl1, [ix:a0]
-    str.b xl1, [iy]
-    inc a0
-    inc iy
-    jmp rd_ppath
+	cmp a0, ex3
+	jmp.ge rd_ppath_end
+	lod.b xl1, [ix:a0]
+	str.b xl1, [iy]
+	inc a0
+	inc iy
+	jmp rd_ppath
 rd_ppath_end:
-    str.b r0, [iy]
-    lod.b xl1, [0x00082200]
-    cmp.b xl1, 0x00
-    jmp.eq rd_parent_current
-    ldi.dw ix, 0x00082200
-    call resolver
-    cmp.b xl7, 0x00
-    jmp.ne rd_014
-    lod.b xl1, [0x00082540]
-    str.b xl1, [0x00020116]
-    lod.dw ex2, [0x0008252C]
-    jmp rd_load_parent
-
+	str.b r0, [iy]
+	lod.b xl1, [0x00082200]
+	cmp.b xl1, 0x00
+	jmp.eq rd_parent_current
+	lod.b xl1, [0x00082201]
+	cmp.b xl1, 0x3A
+	jmp.ne rd_prefix_resolve
+	lod.b xl1, [0x00082202]
+	cmp.b xl1, 0x00
+	jmp.ne rd_prefix_resolve
+	ldi.b xl1, 0x5C
+	str.b xl1, [0x00082202]
+	str.b r0, [0x00082203]
+rd_prefix_resolve:
+	ldi.dw ix, 0x00082200
+	call resolver
+	cmp.b xl7, 0x00
+	jmp.ne rd_014
+	lod.b xl1, [0x00082540]
+	str.b xl1, [0x00020116]
+	lod.dw ex2, [0x0008252C]
+	jmp rd_load_parent
 rd_parent_current:
-    lod.b xl1, [0x000825A0]
-    str.b xl1, [0x00020116]
-    lod.dw ex2, [0x0008258C]
-
+	lod.b xl1, [0x000825A0]
+	str.b xl1, [0x00020116]
+	lod.dw ex2, [0x0008258C]
 rd_load_parent:
-    str.dw ex2, [0x00060098]
-    ldi.dw ix, 0x00080000
-    xor ex3, ex3
-    inc ex3
-    lod.dw a0, [0x00060160]
-    callr a0
-    jmp rd_rename
+	str.dw ex2, [0x00060098]
+	lod.b xl1, [0x00020116]
+	ldi.dw ix, 0x00080000
+	xor ex3, ex3
+	inc ex3
+	lod.dw a0, [0x00060160]
+	callr a0
 rd_rename:
-    copy ix, a2
-    lod.dw a0, [0x00060030]
-    callr a0
-    cmp.b xl7, 0x00
-    jmp.eq rd_009
-
-    copy ix, a1
-    copy iy, a2
-    lod.dw a0, [0x00060044]
-    callr a0
-    cmp.b xl7, 1
-    jmp.eq rd_014
-
-    ldi.dw ix, 0x00080000
-    lod.dw ex2, [0x00060098]
-    xor ex3, ex3
-    inc ex3
-    lod.dw a0, [0x00060164]
-    callr a0
-    lod.dw a0, [0x00060068]
-    callr a0
-    xor ex7, ex7
-
+	copy ix, a2
+	lod.dw a0, [0x00060030]
+	callr a0
+	cmp.b xl7, 0x00
+	jmp.eq rd_009
+	copy ix, a1
+	copy iy, a2
+	lod.dw a0, [0x00060044]
+	callr a0
+	cmp.b xl7, 1
+	jmp.eq rd_014
+	ldi.dw ix, 0x00080000
+	lod.dw ex2, [0x00060098]
+	xor ex3, ex3
+	inc ex3
+	lod.dw a0, [0x00060164]
+	callr a0
+	lod.dw a0, [0x00060068]
+	callr a0
+	xor ex7, ex7
 rd_restore:
-    lod.b xl1, [0x000825A0]
-    str.b xl1, [0x00020116]
-    ldi.dw ix, 0x00082580
-    ldi.dw iy, 0x000600BC
-    ldi.dw a0, 32
+	lod.b xl1, [0x000825A0]
+	str.b xl1, [0x00020116]
+	ldi.dw ix, 0x00082580
+	ldi.dw iy, 0x000600BC
+	ldi.dw a0, 32
 rd_cp2:
-    lod.b xl1, [ix]
-    str.b xl1, [iy]
-    inc ix
-    inc iy
-    dec a0
-    jmp.nz rd_cp2
-    lod.dw ex2, [0x0008258C]
-    str.dw ex2, [0x00060098]
-    ldi.dw ix, 0x00080000
-    xor ex3, ex3
-    inc ex3
-    lod.dw a0, [0x00060160]
-    callr a0
+	lod.b xl1, [ix]
+	str.b xl1, [iy]
+	inc ix
+	inc iy
+	dec a0
+	jmp.nz rd_cp2
+	lod.dw ex2, [0x0008258C]
+	str.dw ex2, [0x00060098]
+	ldi.dw ix, 0x00080000
+	xor ex3, ex3
+	inc ex3
+	lod.dw a0, [0x00060160]
+	callr a0
 rd_end:
-    pop ex3
-    pop ex2
-    pop ex1
-    pop a2
-    pop a1
-    pop a0
-    pop iy
-    pop ix
-    pop fl
-    ret
-
+	pop ex3
+	pop ex2
+	pop ex1
+	pop a2
+	pop a1
+	pop a0
+	pop iy
+	pop ix
+	pop fl
+	ret
 rd_002:
-    ldi.b xl7, 0x02
-    jmp rd_end
+	ldi.b xl7, 0x02
+	jmp rd_restore
 rd_009:
-    ldi.b xl7, 0x09
-    jmp rd_end
+	ldi.b xl7, 0x09
+	jmp rd_restore
 rd_011:
-    ldi.b xl7, 0x0B
-    jmp rd_end
+	ldi.b xl7, 0x0B
+	jmp rd_restore
 rd_012:
-    ldi.b xl7, 0x0C
-    jmp rd_end
+	ldi.b xl7, 0x0C
+	jmp rd_restore
 rd_014:
-    ldi.b xl7, 0x0E
-    jmp rd_end
+	ldi.b xl7, 0x0E
+	jmp rd_restore
 rd_035:
-    ldi.b xl7, 0x23
-    jmp rd_end
+	ldi.b xl7, 0x23
+	jmp rd_restore
 rd_036:
-    ldi.b xl7, 0x24
-    jmp rd_end
+	ldi.b xl7, 0x24
+	jmp rd_restore
 rd_037:
-    ldi.b xl7, 0x25
-    jmp rd_end
+	ldi.b xl7, 0x25
+	jmp rd_restore
 rd_052:
-    ldi.b xl7, 0x34
-    jmp rd_end
+	ldi.b xl7, 0x34
+	jmp rd_restore
 rd_053:
-    ldi.b xl7, 0x35
-    jmp rd_end
+	ldi.b xl7, 0x35
+	jmp rd_restore
 
     ; ix = path ptr (old name)
     ; iy = new name ptr
@@ -3982,12 +4007,12 @@ resolver_chkdisk:
     xor ex2, ex2
     copy ex3, ex2
     inc ex3
-    ldi.dw ix, 0x0004FC00
+    ldi.dw ix, 0x000A3C00
     lod.dw a0, [0x00030104]
     callr a0
 
     pop ix
-    lod.dw ex2, [0x0004FC04]
+    lod.dw ex2, [0x000A3C04]
     cmp.dw ex2, 0x9B010000
     jmp.ne resolver_chkdisk_052
 
@@ -4006,6 +4031,10 @@ resolver_ldroot:
     pop ix
     str.b xl1, [0x00020116]
     str.b xl1, [0x00082642]
+	lod.dw ex2, [0x00020118]
+	add.dw ex2, 4095
+	lsr ex2, 12
+	str.dw ex2, [0x00060088]
     lod.dw ex2, [0x00020118]
     cmp ex2, r0
     jmp.eq resolver_chkdisk_036

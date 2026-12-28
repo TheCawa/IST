@@ -1660,28 +1660,41 @@ cache_hit:
 	pop fl
 	ret
 	; ex1 = cache page ptr
+; ex1 = cache page ptr
 load_fat_cache:
 	push ex2
 	push ex3
+	push ex4
 	push ix
 	call flush_fat_cache
 	ldi.dw ix, current_fat_page
 	str.dw ex1, [ix]
-	ldi.dw ix, 0x00070000
-	lsl ex1, 4
-	copy ex2, ex1
-	inc ex2
-	inc ex2
+	copy ex4, ex1
+	lsl ex4, 4
+	lod.dw ex3, [fat_size]
+	cmp ex4, ex3
+	jmp.ge load_fat_cache_end
+	sub ex3, ex4
+	cmp.dw ex3, 16
+	jmp.ls load_fat_cache_rd
 	ldi.dw ex3, 16
+load_fat_cache_rd:
+	ldi.dw ix, 0x00070000
+	copy ex2, ex4
+	inc ex2
+	inc ex2
 	call rd_cluster
+load_fat_cache_end:
 	pop ix
+	pop ex4
 	pop ex3
 	pop ex2
-	ret 
+	ret
 flush_fat_cache:
 	push ex1
 	push ex2
 	push ex3
+	push ex4
 	push ix
 	ldi.dw ix, fs_status
 	ldi.dw ex2, 1
@@ -1690,19 +1703,29 @@ flush_fat_cache:
 	cmp ex1, ex2
 	jmp.ne flush_fat_cache_end
 	ldi.dw ix, current_fat_page
-	lod.dw ex2, [ix]
-	ldi.dw ix, 0x00070000
-	lsl ex2, 4
-	inc ex2
-	inc ex2
+	lod.dw ex4, [ix]
+	lsl ex4, 4
+	lod.dw ex3, [fat_size]
+	cmp ex4, ex3
+	jmp.ge flush_fat_cache_clr
+	sub ex3, ex4
+	cmp.dw ex3, 16
+	jmp.ls flush_fat_cache_wr
 	ldi.dw ex3, 16
+flush_fat_cache_wr:
+	ldi.dw ix, 0x00070000
+	copy ex2, ex4
+	inc ex2
+	inc ex2
 	call wr_cluster
+flush_fat_cache_clr:
 	lod.dw ex1, [fs_status]
 	ldi.dw ex2, 0xFFFFFFFE
 	and ex1, ex2
 	str.dw ex1, [fs_status]
 flush_fat_cache_end:
 	pop ix
+	pop ex4
 	pop ex3
 	pop ex2
 	pop ex1
