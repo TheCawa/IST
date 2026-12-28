@@ -42,6 +42,15 @@ static int strcasecmp_win(const char* a, const char* b) {
 #endif
 #endif
 
+#ifdef _WIN32
+#  define disk_fseek(f, off, whence)  _fseeki64((f), (int64_t)(off), (whence))
+#  define disk_ftell(f)               ((int64_t)_ftelli64(f))
+#else
+#  include <sys/types.h>
+#  define disk_fseek(f, off, whence)  fseeko((f), (off_t)(off), (whence))
+#  define disk_ftell(f)               ((int64_t)ftello(f))
+#endif
+
 #define DISK_ACTIVE(cpu) (&(cpu)->disk_drives[(cpu)->disk_current_drive])
 
 static uint64_t parse_hex_token(const char* s, int* out_digits) {
@@ -147,17 +156,24 @@ static uint32_t disk_drive_get_size_sectors(DiskDrive* drive) {
     if (drive->image_path[0] == '\0') return 0;
     const char* ext = strrchr(drive->image_path, '.');
     bool is_hex = (ext && strcasecmp(ext, ".hex") == 0);
+
+    uint64_t bytes = 0;
     if (is_hex) {
         if (!disk_drive_ensure_hex_image(drive)) return 0;
-        return (uint32_t)(drive->image_size / DISK_SECTOR_SIZE);
+        bytes = (uint64_t)drive->image_size;
+    } else {
+        FILE* f = fopen(drive->image_path, "rb");
+        if (!f) return 0;
+        if (disk_fseek(f, 0, SEEK_END) != 0) { fclose(f); return 0; }
+        int64_t size = disk_ftell(f);
+        fclose(f);
+        if (size < 0) return 0;
+        bytes = (uint64_t)size;
     }
-    FILE* f = fopen(drive->image_path, "rb");
-    if (!f) return 0;
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fclose(f);
-    if (size < 0) return 0;
-    return (uint32_t)(size / DISK_SECTOR_SIZE);
+
+    if (bytes == 0) return 0;
+    uint64_t sectors = (bytes + DISK_SECTOR_SIZE - 1) / DISK_SECTOR_SIZE;
+    return (sectors > UINT32_MAX) ? UINT32_MAX : (uint32_t)sectors;
 }
 
 void disk_drive_free_image(DiskDrive* drive) {
@@ -178,23 +194,21 @@ void disk_free_image(Cpu* cpu) {
 static bool disk_drive_read_sector(DiskDrive* drive) {
     const char* ext = strrchr(drive->image_path, '.');
     bool is_hex = (ext && strcasecmp(ext, ".hex") == 0);
-    uint32_t off = drive->lba * DISK_SECTOR_SIZE;
-
-    memset(drive->sector_buffer, 0, DISK_SECTOR_SIZE);
+    uint64_t off = (uint64_t)drive->lba * DISK_SECTOR_SIZE;
 
     if (is_hex) {
         if (!disk_drive_ensure_hex_image(drive)) return false;
         if (off < drive->image_size) {
-            size_t n = drive->image_size - off;
+            size_t n = drive->image_size - (size_t)off;
             if (n > DISK_SECTOR_SIZE) n = DISK_SECTOR_SIZE;
-            memcpy(drive->sector_buffer, drive->image_data + off, n);
+            memcpy(drive->sector_buffer, drive->image_data + (size_t)off, n);
         }
         return true;
     }
 
     FILE* f = fopen(drive->image_path, "rb");
     if (!f) return false;
-    if (fseek(f, off, SEEK_SET) != 0) { fclose(f); return false; }
+    if (disk_fseek(f, off, SEEK_SET) != 0) { fclose(f); return false; }
     fread(drive->sector_buffer, 1, DISK_SECTOR_SIZE, f);
     fclose(f);
     return true;
@@ -210,8 +224,8 @@ static bool disk_drive_write_sector(DiskDrive* drive) {
     if (!f) f = fopen(drive->image_path, "wb");
     if (!f) return false;
 
-    uint32_t off = drive->lba * DISK_SECTOR_SIZE;
-    if (fseek(f, off, SEEK_SET) != 0) { fclose(f); return false; }
+    uint64_t off = (uint64_t)drive->lba * DISK_SECTOR_SIZE;
+    if (disk_fseek(f, off, SEEK_SET) != 0) { fclose(f); return false; }
     size_t written = fwrite(drive->sector_buffer, 1, DISK_SECTOR_SIZE, f);
     fclose(f);
     return written == DISK_SECTOR_SIZE;
@@ -338,14 +352,14 @@ static void disk_command(Cpu* cpu) {
             }
             memset(drive->sector_buffer, 0, DISK_SECTOR_SIZE);
             bool ok = true;
-            uint32_t start_lba = drive->lba;
+            uint64_t start_lba = drive->lba;
             for (uint32_t i = 0; i < drive->count && ok; i++) {
-                drive->lba = start_lba + i;
-                if (!disk_drive_write_sector(drive)) {
-                    ok = false;
-                }
+                uint64_t next = start_lba + i;
+                if (next > UINT32_MAX) { ok = false; break; }
+                drive->lba = (uint32_t)next;
+                if (!disk_drive_write_sector(drive)) ok = false;
             }
-            drive->lba = start_lba;
+            drive->lba = (uint32_t)start_lba;
             drive->status = ok ? 0 : DISK_STATUS_ERROR;
             break;
         }

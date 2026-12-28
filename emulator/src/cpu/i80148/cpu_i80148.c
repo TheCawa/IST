@@ -59,6 +59,7 @@ void cpu_init_i80148(Cpu* cpu) {
     cpu->irq_enabled = false;
     cpu->halted = false;
     cpu->screen_dirty = true;
+    cpu->bios_error_code = 0;
     input_init(cpu);
     pit_reset_pending(cpu);
     rng_init(cpu);
@@ -87,6 +88,7 @@ void cpu_reset_i80148(Cpu* cpu) {
     cpu->term_cursor_y = 0;
     cpu->term_cursor_visible = true;
     cpu->term_scroll_enabled = true;
+    cpu->bios_error_code = 0;
     input_reset(cpu);
     pit_reset_pending(cpu);
     rng_reset(cpu);
@@ -270,6 +272,9 @@ uint64_t cpu_read_mem_i80148(Cpu* cpu, uint32_t addr, int mode) {
                      : (addr == VC_STATUS_ADDR)       ? cpu->vc_status
                      :                                  cpu->vc_char_res;
         return val & MODE_MASKS[mode];
+    }
+    if (addr == BIOS_ERROR_CODE_ADDR) {
+        return cpu->bios_error_code & MODE_MASKS[mode];
     }
     if (mode == MODE_BYTE && addr == KBD_ASCII_ADDR_I80148) {
         return kbd_read_ascii((Cpu*)cpu);
@@ -470,6 +475,10 @@ void cpu_write_mem_i80148(Cpu* cpu, uint32_t addr, uint64_t val, int mode) {
     }
     if (addr == VC_STATUS_ADDR || addr == VC_CHAR_RES_ADDR) {
         return;
+    }
+    if (addr == BIOS_ERROR_CODE_ADDR) {
+        cpu->bios_error_code = (uint32_t)(val & 0xFFFFFFFF);
+        return; 
     }
     // RTC MMIO writes (0x20020..0x2002F) are ignored for every access width:
     // the object must never be stored in normal RAM or clobber neighbouring

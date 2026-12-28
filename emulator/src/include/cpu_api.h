@@ -179,6 +179,8 @@ struct Cpu {
     uint32_t vc_char_res;       // CHAR_RES (0x0002001E), read-only
     uint8_t  vc_status;         // VIDEO_STATUS (0x0002001D), read-only
 
+    uint32_t bios_error_code;
+
     // Optional video-card callback: update term_res_x/y from the current VC_MODE.
     void (*update_term_res)(Cpu* cpu);
 
@@ -212,6 +214,7 @@ size_t cpu_parse_size(const char* s);
 #define VC_CHARMAP_BASE816_ADDR 0x00020016u // R/W, CHARMAP_BASE816 (8x16 glyphs)
 #define VC_STATUS_ADDR         0x0002001Du  // R,   VIDEO_STATUS
 #define VC_CHAR_RES_ADDR       0x0002001Eu  // R,   CHAR_RES
+#define BIOS_ERROR_CODE_ADDR    0x00020013u  // R/W, BIOS ERROR_CODE
 int  cpu_step(Cpu* cpu);
 int  cpu_load_file(Cpu* cpu, const char* filename, uint32_t load_addr);
 
