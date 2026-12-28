@@ -5,7 +5,7 @@
 #include "videocard.h"
 
 // Project version shown in the window title and in Help > About.
-#define IST_VERSION "1.0.0-dev.6"
+#define IST_VERSION "1.0.0-dev.7"
 
 // Initialize SDL2, Dear ImGui and the selected video card.
 bool emulator_init(SDL_Window** out_window, SDL_Renderer** out_renderer, const VideoCard* vc);
@@ -29,7 +29,7 @@ void emulator_set_desired_ram_vram(size_t ram_kb, size_t vram_kb);
 typedef enum {
     CPU_SPEED_ADAPTIVE = 0,   // run as many steps as fit in the frame budget
     CPU_SPEED_FIXED,          // run a fixed number of steps per frame
-    CPU_SPEED_UNLIMITED       // run up to max_steps per frame
+    CPU_SPEED_UNLIMITED       // run up to max_steps per frame, time-sliced to the frame budget
 } CpuSpeedMode;
 
 // CPU control state for the main loop

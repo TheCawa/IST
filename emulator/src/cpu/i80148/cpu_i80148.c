@@ -119,35 +119,35 @@ static CpuMode reg_default_mode(uint8_t idx) {
     return MODE_DWORD;
 }
 
-// Register file write with size handling and aliasing:
-// X1-X7 are the low words of EX1-EX7, XL1-XL7 are the low bytes of EX1-EX7.
-void cpu_set_reg_i80148(Cpu* cpu, uint8_t idx, uint64_t val) {
-    if (idx >= REG_COUNT) return;
-    CpuMode mode = reg_default_mode(idx);
-    val &= MODE_MASKS[mode];
+static inline uint64_t get_reg_s(i80148_State* s, uint8_t idx) {
+    if (idx >= REG_COUNT) return 0;
+    if (idx >= 0x08 && idx <= 0x0E) return s->regs[idx - 0x07] & 0xFFFF;
+    if (idx >= 0x0F && idx <= 0x15) return s->regs[idx - 0x0E] & 0xFF;
+    return s->regs[idx] & MODE_MASKS[reg_default_mode(idx)];
+}
 
-    if (idx >= 0x08 && idx <= 0x0E) {          // X1-X7 -> low word of EX1-EX7
+static inline void set_reg_s(i80148_State* s, uint8_t idx, uint64_t val) {
+    if (idx >= REG_COUNT) return;
+    if (idx >= 0x08 && idx <= 0x0E) {
         uint8_t base = idx - 0x07;
-        state(cpu)->regs[base] = (state(cpu)->regs[base] & ~0xFFFFULL) | (val & 0xFFFF);
-    } else if (idx >= 0x0F && idx <= 0x15) {   // XL1-XL7 -> low byte of EX1-EX7
-        uint8_t base = idx - 0x0E;
-        state(cpu)->regs[base] = (state(cpu)->regs[base] & ~0xFFULL) | (val & 0xFF);
-    } else {
-        state(cpu)->regs[idx] = val;
+        s->regs[base] = (s->regs[base] & ~0xFFFFULL) | (val & 0xFFFF);
+        return;
     }
+    if (idx >= 0x0F && idx <= 0x15) {
+        uint8_t base = idx - 0x0E;
+        s->regs[base] = (s->regs[base] & ~0xFFULL) | (val & 0xFF);
+        return;
+    }
+    CpuMode mode = reg_default_mode(idx);
+    s->regs[idx] = val & MODE_MASKS[mode];
+}
+
+void cpu_set_reg_i80148(Cpu* cpu, uint8_t idx, uint64_t val) {
+    set_reg_s(state(cpu), idx, val);
 }
 
 uint64_t cpu_get_reg_i80148(Cpu* cpu, uint8_t idx) {
-    if (idx >= REG_COUNT) return 0;
-    CpuMode mode = reg_default_mode(idx);
-
-    if (idx >= 0x08 && idx <= 0x0E) {          // X1-X7 -> low word of EX1-EX7
-        return state(cpu)->regs[idx - 0x07] & 0xFFFF;
-    }
-    if (idx >= 0x0F && idx <= 0x15) {          // XL1-XL7 -> low byte of EX1-EX7
-        return state(cpu)->regs[idx - 0x0E] & 0xFF;
-    }
-    return state(cpu)->regs[idx] & MODE_MASKS[mode];
+    return get_reg_s(state(cpu), idx);
 }
 
 // VRAM window helpers. The CPU sees VRAM through a 64 KB window; the page is
@@ -191,33 +191,46 @@ static inline uint32_t vram_window_translate(Cpu* cpu, uint32_t addr) {
 
 static uint64_t cpu_read_vram(Cpu* cpu, uint32_t offset, int mode) {
     if (!cpu->vram || cpu->vram_size == 0) return 0;
-
+    uint32_t size = cpu->vram_size;
     int bytes = mode_size(mode);
+    uint32_t o = offset % size;
     uint64_t val = 0;
-
     for (int i = 0; i < bytes; i++) {
-        uint32_t o = (uint32_t)(((uint64_t)offset + i) % cpu->vram_size);
         val = (val << 8) | cpu->vram[o];
+        if (++o == size) o = 0;
     }
-
     return val;
 }
 
 static void cpu_write_vram(Cpu* cpu, uint32_t offset, uint64_t val, int mode) {
     if (!cpu->vram || cpu->vram_size == 0) return;
-
     cpu->screen_dirty = true;
-
+    uint32_t size = cpu->vram_size;
     int bytes = mode_size(mode);
-
+    uint32_t o = offset % size;
     for (int i = 0; i < bytes; i++) {
-        uint32_t o = (uint32_t)(((uint64_t)offset + i) % cpu->vram_size);
-        cpu->vram[o] = (val >> ((bytes - 1 - i) * 8)) & 0xFF;
+        cpu->vram[o] = (uint8_t)(val >> ((bytes - 1 - i) * 8));
+        if (++o == size) o = 0;
     }
+}
+
+static inline bool is_fast_ram(uint32_t addr, uint32_t bytes, uint32_t mem_size) {
+    if (addr >= 0x00020000u && addr < 0x00020300u) return false;
+    if (addr >= VRAM_WINDOW_BASE &&
+        addr < VRAM_WINDOW_BASE + VRAM_WINDOW_SIZE) return false;
+    if (addr > mem_size || bytes > mem_size - addr) return false;
+    return true;
 }
 
 // Big-endian memory access
 uint64_t cpu_read_mem_i80148(Cpu* cpu, uint32_t addr, int mode) {
+    int bytes = mode_size(mode);
+    if (is_fast_ram(addr, (uint32_t)bytes, cpu->mem_size)) {
+        uint64_t val = 0;
+        for (int i = 0; i < bytes; i++)
+            val = (val << 8) | cpu->mem[addr + i];
+        return val;
+    }
     // VRAM window read (0x00050000..0x0005FFFF).
     if (addr >= VRAM_WINDOW_BASE && addr < VRAM_WINDOW_BASE + VRAM_WINDOW_SIZE) {
         uint32_t voff = vram_window_translate(cpu, addr);
@@ -343,7 +356,6 @@ uint64_t cpu_read_mem_i80148(Cpu* cpu, uint32_t addr, int mode) {
         return 0;
     }
     if (addr >= cpu->mem_size) return 0;
-    int bytes = mode_size(mode);
     uint64_t val = 0;
     for (int i = 0; i < bytes; i++) {
         uint32_t a = addr + i;
@@ -367,11 +379,17 @@ static void cpu_trigger_int(Cpu* cpu, uint8_t vector, uint32_t return_addr) {
     }
     push(cpu, return_addr);
     cpu->irq_enabled = false;
-    uint32_t vec_addr = (uint32_t)(state(cpu)->regs[REG_IDTR] + ((uint32_t)vector << 2));
-    state(cpu)->regs[REG_IC] = cpu_read_mem_i80148(cpu, vec_addr, MODE_DWORD);
+    uint32_t vec_addr = (uint32_t)(s->regs[REG_IDTR] + ((uint32_t)vector << 2));
+    s->regs[REG_IC] = cpu_read_mem_i80148(cpu, vec_addr, MODE_DWORD);
 }
 
 void cpu_write_mem_i80148(Cpu* cpu, uint32_t addr, uint64_t val, int mode) {
+    int bytes = mode_size(mode);
+    if (is_fast_ram(addr, (uint32_t)bytes, cpu->mem_size)) {
+        for (int i = 0; i < bytes; i++)
+            cpu->mem[addr + i] = (uint8_t)(val >> ((bytes - 1 - i) * 8));
+        return;
+    }
     // VRAM window write (0x00050000..0x0005FFFF).
     if (addr >= VRAM_WINDOW_BASE && addr < VRAM_WINDOW_BASE + VRAM_WINDOW_SIZE) {
         uint32_t voff = vram_window_translate(cpu, addr);
@@ -529,7 +547,6 @@ void cpu_write_mem_i80148(Cpu* cpu, uint32_t addr, uint64_t val, int mode) {
     }
 
     if (addr >= cpu->mem_size) return;
-    int bytes = mode_size(mode);
     for (int i = 0; i < bytes; i++) {
         uint32_t a = addr + i;
         if (a >= cpu->mem_size) break;
@@ -559,43 +576,57 @@ static void term_scroll(Cpu* cpu) {
 
     uint32_t cols = cpu->term_res_x ? cpu->term_res_x : TERM_COLS_I80148;
     uint32_t rows = cpu->term_res_y ? cpu->term_res_y : TERM_ROWS_I80148;
-
     if (cols == 0 || rows == 0) return;
+
+    uint32_t size = cpu->vram_size;
+    uint32_t base = (uint32_t)((uint64_t)cpu->term_buffer % size);
 
     for (uint32_t y = 0; y + 1 < rows; y++) {
         for (uint32_t x = 0; x < cols; x++) {
-            uint32_t dst = term_cell_addr(cpu, y * cols + x);
-            uint32_t src = term_cell_addr(cpu, (y + 1) * cols + x);
+            uint32_t dst_cell = y * cols + x;
+            uint32_t src_cell = (y + 1) * cols + x;
+
+            uint64_t d64 = (uint64_t)base + (uint64_t)dst_cell * 2;
+            uint64_t s64 = (uint64_t)base + (uint64_t)src_cell * 2;
+            uint32_t dst = (d64 < size) ? (uint32_t)d64 : (uint32_t)(d64 % size);
+            uint32_t src = (s64 < size) ? (uint32_t)s64 : (uint32_t)(s64 % size);
 
             cpu->vram[dst] = cpu->vram[src];
-            cpu->vram[term_wrap(cpu, dst + 1)] = cpu->vram[term_wrap(cpu, src + 1)];
+            uint32_t dst1 = dst + 1; if (dst1 >= size) dst1 = 0;
+            uint32_t src1 = src + 1; if (src1 >= size) src1 = 0;
+            cpu->vram[dst1] = cpu->vram[src1];
         }
     }
 
     uint8_t attr = (uint8_t)(cpu->term_attr & 0xFF);
-
     for (uint32_t x = 0; x < cols; x++) {
-        uint32_t dst = term_cell_addr(cpu, (rows - 1) * cols + x);
+        uint32_t dst_cell = (rows - 1) * cols + x;
+        uint64_t d64 = (uint64_t)base + (uint64_t)dst_cell * 2;
+        uint32_t dst = (d64 < size) ? (uint32_t)d64 : (uint32_t)(d64 % size);
         cpu->vram[dst] = ' ';
-        cpu->vram[term_wrap(cpu, dst + 1)] = attr;
+        uint32_t dst1 = dst + 1; if (dst1 >= size) dst1 = 0;
+        cpu->vram[dst1] = attr;
     }
 }
 
 static void term_clear(Cpu* cpu) {
     if (!cpu->vram || cpu->vram_size == 0) return;
-
     uint32_t cols = cpu->term_res_x ? cpu->term_res_x : TERM_COLS_I80148;
     uint32_t rows = cpu->term_res_y ? cpu->term_res_y : TERM_ROWS_I80148;
-
     if (cols == 0 || rows == 0) return;
 
     uint8_t attr = (uint8_t)(cpu->term_attr & 0xFF);
+    uint32_t size = cpu->vram_size;
+    uint32_t base = (uint32_t)((uint64_t)cpu->term_buffer % size);
     uint32_t total = cols * rows;
 
     for (uint32_t i = 0; i < total; i++) {
-        uint32_t a = term_cell_addr(cpu, i);
+        uint64_t a64 = (uint64_t)base + (uint64_t)i * 2;
+        uint32_t a = (a64 < size) ? (uint32_t)a64 : (uint32_t)(a64 % size);
         cpu->vram[a] = ' ';
-        cpu->vram[term_wrap(cpu, a + 1)] = attr;
+        uint32_t a1 = a + 1;
+        if (a1 >= size) a1 = 0;
+        cpu->vram[a1] = attr;
     }
 
     cpu->term_cursor_x = 0;
@@ -653,9 +684,15 @@ static void term_putchar(Cpu* cpu, char c) {
     uint32_t idx = cpu->term_cursor_y * cols + cpu->term_cursor_x;
 
     if (idx < cols * rows) {
-        uint32_t a = term_cell_addr(cpu, idx);
+        uint32_t size = cpu->vram_size;
+        uint32_t base = (uint32_t)((uint64_t)cpu->term_buffer % size);
+        uint64_t a64 = (uint64_t)base + (uint64_t)idx * 2;
+        uint32_t a = (a64 < size) ? (uint32_t)a64 : (uint32_t)(a64 % size);
+
         cpu->vram[a] = (uint8_t)c;
-        cpu->vram[term_wrap(cpu, a + 1)] = attr;
+        uint32_t a1 = a + 1;
+        if (a1 >= size) a1 = 0;
+        cpu->vram[a1] = attr;
     }
 
     cpu->term_cursor_x++;
@@ -802,7 +839,8 @@ int cpu_load_file_i80148(Cpu* cpu, const char* filename, uint32_t load_addr) {
 // ==================== FLAG LOGIC ====================
 
 static void update_flags(Cpu* cpu, uint64_t res, uint64_t a, uint64_t b, uint8_t mask, CpuMode mode, bool is_sub, bool is_signed) {
-    uint64_t* fl = &state(cpu)->regs[REG_FL];
+    i80148_State* s = state(cpu); 
+    uint64_t* fl = &s->regs[REG_FL];
     int bits = mode_size(mode) * 8;
     uint64_t sign_bit = (bits < 64) ? (1ULL << (bits - 1)) : 0;
 
@@ -862,7 +900,8 @@ static void update_flags(Cpu* cpu, uint64_t res, uint64_t a, uint64_t b, uint8_t
 }
 
 bool cpu_check_cond_i80148(Cpu* cpu, uint8_t cond) {
-    uint64_t fl = state(cpu)->regs[REG_FL];
+    i80148_State* s = state(cpu); 
+    uint64_t fl = s->regs[REG_FL];
     switch (cond) {
         case COND_UNC: return true;
         case COND_CF:  return (fl & FLAG_C) != 0;
@@ -884,16 +923,18 @@ bool cpu_check_cond_i80148(Cpu* cpu, uint8_t cond) {
 // ==================== STACK HELPERS ====================
 
 static void push(Cpu* cpu, uint64_t val) {
-    uint32_t sp = (uint32_t)state(cpu)->regs[REG_SP];
+    i80148_State* s = state(cpu); 
+    uint32_t sp = (uint32_t)s->regs[REG_SP];
     sp += 4;
-    state(cpu)->regs[REG_SP] = sp;
+    s->regs[REG_SP] = sp;
     cpu_write_mem_i80148(cpu, sp, val & 0xFFFFFFFF, MODE_DWORD);
 }
 
 static uint64_t pop(Cpu* cpu) {
-    uint32_t sp = (uint32_t)state(cpu)->regs[REG_SP];
+    i80148_State* s = state(cpu); 
+    uint32_t sp = (uint32_t)s->regs[REG_SP];
     uint64_t val = cpu_read_mem_i80148(cpu, sp, MODE_DWORD);
-    state(cpu)->regs[REG_SP] = sp - 4;
+    s->regs[REG_SP] = sp - 4;
     return val;
 }
 
@@ -902,18 +943,19 @@ static uint64_t pop(Cpu* cpu) {
 int cpu_step_i80148(Cpu* cpu) {
     if (cpu->halted) return -1;
 
+    i80148_State* s = state(cpu);
     if (cpu->irq_enabled) {
         int irq_vector = input_service_irq(cpu);
         if (irq_vector < 0) {
             irq_vector = pit_service_irq(cpu);
         }
         if (irq_vector >= 0) {
-            cpu_trigger_int(cpu, (uint8_t)irq_vector, (uint32_t)state(cpu)->regs[REG_IC]);
+            cpu_trigger_int(cpu, (uint8_t)irq_vector, (uint32_t)s->regs[REG_IC]);
             return 1;
         }
     }
 
-    uint32_t ic = (uint32_t)state(cpu)->regs[REG_IC];
+    uint32_t ic = (uint32_t)s->regs[REG_IC];
     if (ic >= cpu->mem_size) { cpu->halted = true; return 0; }
 
     uint8_t op = cpu->mem[ic++];
@@ -1047,37 +1089,37 @@ int cpu_step_i80148(Cpu* cpu) {
                 rb = cpu->mem[ic++];
                 ra = cpu->mem[ic++];
                 len += 2;
-                addr = (cpu_get_reg_i80148(cpu, rb) + cpu_get_reg_i80148(cpu, ra)) & 0xFFFFFFFF;
+                addr = (get_reg_s(s, rb) + get_reg_s(s, ra)) & 0xFFFFFFFF;
             } else if (mem_mode == 2) { // R: register indirect (one reg)
                 rb = cpu->mem[ic++];
                 len += 1;
-                addr = cpu_get_reg_i80148(cpu, rb) & 0xFFFFFFFF;
+                addr = get_reg_s(s, rb) & 0xFFFFFFFF;
             } else if (mem_mode == 3) { // SD: base:offset + disp
                 rb = cpu->mem[ic++];
                 ra = cpu->mem[ic++];
                 disp = cpu->mem[ic++];
                 len += 3;
-                addr = (cpu_get_reg_i80148(cpu, rb) + cpu_get_reg_i80148(cpu, ra) + (int8_t)disp) & 0xFFFFFFFF;
+                addr = (get_reg_s(s, rb) + get_reg_s(s, ra) + (int8_t)disp) & 0xFFFFFFFF;
             } else if (mem_mode == 4) { // RD: reg + disp
                 rb = cpu->mem[ic++];
                 disp = cpu->mem[ic++];
                 len += 2;
-                addr = (cpu_get_reg_i80148(cpu, rb) + (int8_t)disp) & 0xFFFFFFFF;
+                addr = (get_reg_s(s, rb) + (int8_t)disp) & 0xFFFFFFFF;
             }
 
             if (op == 0x22) { // STR
-                uint64_t val = cpu_get_reg_i80148(cpu, rd);
+                uint64_t val = get_reg_s(s, rd);
                 cpu_write_mem_i80148(cpu, addr, val, mode);
             } else { // LOD
                 uint64_t val = cpu_read_mem_i80148(cpu, addr, mode);
-                cpu_set_reg_i80148(cpu, rd, val);
+                set_reg_s(s, rd, val);
             }
-            state(cpu)->regs[REG_IC] = ic;
+            s->regs[REG_IC] = ic;
             return len;
         }
 
         default:
-            printf("[WARN] Unknown opcode 0x%02X at 0x%08X\n", op, (uint32_t)state(cpu)->regs[REG_IC]);
+            printf("[WARN] Unknown opcode 0x%02X at 0x%08X\n", op, (uint32_t)s->regs[REG_IC]);
             cpu->halted = true;
             return 0;
     }
@@ -1117,17 +1159,17 @@ int cpu_step_i80148(Cpu* cpu) {
         case 0x1D: // ICMP
         case 0x29: // REM
         case 0x2A: // IREM
-            a = cpu_get_reg_i80148(cpu, rd);
-            b = (sf == 0x00) ? cpu_get_reg_i80148(cpu, rs) : (imm32 & MODE_MASKS[mode]);
+            a = get_reg_s(s, rd);
+            b = (sf == 0x00) ? get_reg_s(s, rs) : (imm32 & MODE_MASKS[mode]);
             res = 0;
             is_sub = false;
             mask = 0;
 
             switch (op) {
                 case 0x03: res = a + b; mask = FLAG_Z | FLAG_O | FLAG_S | FLAG_C; break;
-                case 0x04: res = a + b + ((state(cpu)->regs[REG_FL] & FLAG_C) ? 1 : 0); mask = FLAG_Z | FLAG_O | FLAG_S | FLAG_C; break;
+                case 0x04: res = a + b + ((s->regs[REG_FL] & FLAG_C) ? 1 : 0); mask = FLAG_Z | FLAG_O | FLAG_S | FLAG_C; break;
                 case 0x05: res = a - b; mask = FLAG_Z | FLAG_O | FLAG_S | FLAG_B; is_sub = true; break;
-                case 0x06: res = a - b - ((state(cpu)->regs[REG_FL] & FLAG_B) ? 1 : 0); mask = FLAG_Z | FLAG_O | FLAG_S | FLAG_B; is_sub = true; break;
+                case 0x06: res = a - b - ((s->regs[REG_FL] & FLAG_B) ? 1 : 0); mask = FLAG_Z | FLAG_O | FLAG_S | FLAG_B; is_sub = true; break;
                 case 0x07: res = a * b; mask = FLAG_Z | FLAG_O | FLAG_S; break;
                 case 0x08: {
                     int64_t sa = (int64_t)(a << (64 - mode_size(mode)*8)) >> (64 - mode_size(mode)*8);
@@ -1171,56 +1213,56 @@ int cpu_step_i80148(Cpu* cpu) {
             }
             res &= MODE_MASKS[mode];
             if (op != 0x1C && op != 0x1D) {
-                cpu_set_reg_i80148(cpu, rd, res);
+                set_reg_s(s, rd, res);
             }
             bool is_signed = (op == 0x1D || op == 0x08 || op == 0x0A || op == 0x2A);
             update_flags(cpu, res, a, b, mask, mode, is_sub, is_signed);
             break;
 
         case 0x0B: // NOT
-            a = cpu_get_reg_i80148(cpu, rd);
+            a = get_reg_s(s, rd);
             res = (~a) & MODE_MASKS[mode];
-            cpu_set_reg_i80148(cpu, rd, res);
+            set_reg_s(s, rd, res);
             update_flags(cpu, res, a, 0, FLAG_Z | FLAG_O | FLAG_S, mode, false, false);
             break;
         case 0x0C: // INC
-            a = cpu_get_reg_i80148(cpu, rd);
+            a = get_reg_s(s, rd);
             res = (a + 1) & MODE_MASKS[mode];
-            cpu_set_reg_i80148(cpu, rd, res);
+            set_reg_s(s, rd, res);
             update_flags(cpu, res, a, 1, FLAG_Z | FLAG_O | FLAG_S | FLAG_C, mode, false, false);
             break;
         case 0x0D: // DEC
-            a = cpu_get_reg_i80148(cpu, rd);
+            a = get_reg_s(s, rd);
             res = (a - 1) & MODE_MASKS[mode];
-            cpu_set_reg_i80148(cpu, rd, res);
+            set_reg_s(s, rd, res);
             update_flags(cpu, res, a, 1, FLAG_Z | FLAG_O | FLAG_S | FLAG_B, mode, true, false);
             break;
 
         case 0x0E: // PUSH
-            push(cpu, cpu_get_reg_i80148(cpu, rd));
+            push(cpu, get_reg_s(s, rd));
             break;
         case 0x0F: // POP
-            cpu_set_reg_i80148(cpu, rd, pop(cpu));
+            set_reg_s(s, rd, pop(cpu));
             break;
 
         case 0x10: { // CALL relative
-            uint32_t ic_after = (uint32_t)state(cpu)->regs[REG_IC] + 5;
+            uint32_t ic_after = (uint32_t)s->regs[REG_IC] + 5;
             push(cpu, ic_after);
-            state(cpu)->regs[REG_IC] = (uint32_t)(ic_after + (int32_t)imm32);
+            s->regs[REG_IC] = (uint32_t)(ic_after + (int32_t)imm32);
             return len;
         }
         case 0x11: // CALLR
-            push(cpu, (uint32_t)(state(cpu)->regs[REG_IC] + 2));
-            state(cpu)->regs[REG_IC] = (uint32_t)cpu_get_reg_i80148(cpu, rd);
+            push(cpu, (uint32_t)(s->regs[REG_IC] + 2));
+            s->regs[REG_IC] = (uint32_t)get_reg_s(s, rd);
             return len;
         case 0x12: { // CLABS absolute
-            uint32_t ic_after = (uint32_t)state(cpu)->regs[REG_IC] + 5;
+            uint32_t ic_after = (uint32_t)s->regs[REG_IC] + 5;
             push(cpu, ic_after);
-            state(cpu)->regs[REG_IC] = imm32;
+            s->regs[REG_IC] = imm32;
             return len;
         }
         case 0x13: // RET
-            state(cpu)->regs[REG_IC] = (uint32_t)pop(cpu);
+            s->regs[REG_IC] = (uint32_t)pop(cpu);
             return len;
 
         case 0x14: // LSL
@@ -1228,7 +1270,7 @@ int cpu_step_i80148(Cpu* cpu) {
         case 0x16: // ASR
         case 0x17: // ROL
         case 0x18: { // ROR
-            a = cpu_get_reg_i80148(cpu, rd);
+            a = get_reg_s(s, rd);
             int shift = imm32 & 0x3F;
             res = 0;
             int bits = mode_size(mode) * 8;
@@ -1244,34 +1286,34 @@ int cpu_step_i80148(Cpu* cpu) {
                 case 0x17: res = ((a << shift) | (a >> ((bits - shift) % bits))) & mask_val; break;
                 case 0x18: res = ((a >> shift) | (a << ((bits - shift) % bits))) & mask_val; break;
             }
-            cpu_set_reg_i80148(cpu, rd, res);
+            set_reg_s(s, rd, res);
             update_flags(cpu, res, a, shift, FLAG_Z | FLAG_O | FLAG_S, mode, false, false);
             break;
         }
 
         case 0x21: // COPY / LDI
             if (sf == 0x00) {
-                cpu_set_reg_i80148(cpu, rd, cpu_get_reg_i80148(cpu, rs));
+                set_reg_s(s, rd, get_reg_s(s, rs));
             } else {
-                cpu_set_reg_i80148(cpu, rd, imm32 & MODE_MASKS[mode]);
+                set_reg_s(s, rd, imm32 & MODE_MASKS[mode]);
             }
             break;
 
         case 0x1E: // JMP relative
             if (cpu_check_cond_i80148(cpu, cond)) {
-                state(cpu)->regs[REG_IC] = (uint32_t)((int32_t)(state(cpu)->regs[REG_IC] + 6) + (int32_t)imm32);
+                s->regs[REG_IC] = (uint32_t)((int32_t)(s->regs[REG_IC] + 6) + (int32_t)imm32);
                 return len;
             }
             break;
         case 0x1F: // JMPR
             if (cpu_check_cond_i80148(cpu, cond)) {
-                state(cpu)->regs[REG_IC] = (uint32_t)cpu_get_reg_i80148(cpu, rs);
+                s->regs[REG_IC] = (uint32_t)get_reg_s(s, rs);
                 return len;
             }
             break;
         case 0x20: // JMA absolute
             if (cpu_check_cond_i80148(cpu, cond)) {
-                state(cpu)->regs[REG_IC] = imm32;
+                s->regs[REG_IC] = imm32;
                 return len;
             }
             break;
@@ -1282,7 +1324,7 @@ int cpu_step_i80148(Cpu* cpu) {
         }
         case 0x26: { // IRET
             i80148_State* s = state(cpu);
-            state(cpu)->regs[REG_IC] = (uint32_t)pop(cpu);
+            s->regs[REG_IC] = (uint32_t)pop(cpu);
             if (s->irq_saved_depth > 0) {
                 // Restore the state saved by INT/IRQ.
                 cpu->irq_enabled = s->irq_saved[--s->irq_saved_depth] != 0;
@@ -1300,7 +1342,7 @@ int cpu_step_i80148(Cpu* cpu) {
             break;
     }
 
-    state(cpu)->regs[REG_IC] = ic;
+    s->regs[REG_IC] = ic;
     return len;
 }
 // Backend vtable and registration data

@@ -351,7 +351,12 @@ int main(int argc, char* argv[]) {
                 CpuSpeedMode mode = emulator_get_speed_mode();
                 int fixed_steps = emulator_get_fixed_steps();
                 int max_steps = emulator_get_max_steps();
-                int budget_ms = (mode == CPU_SPEED_ADAPTIVE) ? emulator_get_frame_budget_ms() : 0;
+                // Every non-fixed mode is sliced by wall-clock time so a large
+                // max_steps value cannot stall the UI for an entire frame.
+                // Checking every 1024 steps keeps the timer call overhead off
+                // the hot path; 1024 steps is a fraction of a millisecond.
+                int budget_ms = emulator_get_frame_budget_ms();
+                if (budget_ms < 1) budget_ms = 10;
                 int steps = 0;
 
                 while (!cpu.halted && steps < max_steps) {
@@ -359,7 +364,8 @@ int main(int argc, char* argv[]) {
                     steps++;
 
                     if (mode == CPU_SPEED_FIXED && steps >= fixed_steps) break;
-                    if (mode == CPU_SPEED_ADAPTIVE && (int)(SDL_GetTicks() - frame_start) >= budget_ms) break;
+                    if (mode != CPU_SPEED_FIXED && (steps & 1023) == 0 &&
+                        (int)(SDL_GetTicks() - frame_start) >= budget_ms) break;
                 }
                 emulator_report_steps(steps);
             } else if (emulator_consume_step()) {

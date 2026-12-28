@@ -16,14 +16,17 @@
 #pragma once
 
 #include <cstddef>
+#include <SDL_rect.h>
 
 struct SDL_Renderer;
 
 // Put the current window content on the clipboard as a bitmap image.
 // Returns false and fills error on failure.
 bool screenshot_copy_to_clipboard(SDL_Renderer* renderer, char* error,
-                                  size_t error_size);
+                                  size_t error_size,
+                                  const SDL_Rect* crop = nullptr);
 
 // Save the current window content as a PNG file.
 bool screenshot_save_png(SDL_Renderer* renderer, const char* path, char* error,
-                         size_t error_size);
+                         size_t error_size,
+                         const SDL_Rect* crop = nullptr);

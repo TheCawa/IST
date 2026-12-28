@@ -33,25 +33,39 @@ struct Capture {
     int pitch = 0;
 };
 
-bool capture_window(SDL_Renderer* renderer, Capture& out, char* error,
-                    size_t error_size) {
+bool capture_window(SDL_Renderer* renderer, Capture& out, const SDL_Rect* crop,
+                    char* error, size_t error_size) {
     if (!renderer) {
         snprintf(error, error_size, "renderer is not available");
         return false;
     }
 
-    int w = 0, h = 0;
-    if (SDL_GetRendererOutputSize(renderer, &w, &h) != 0 || w <= 0 || h <= 0) {
+    int rw = 0, rh = 0;
+    if (SDL_GetRendererOutputSize(renderer, &rw, &rh) != 0 || rw <= 0 || rh <= 0) {
         snprintf(error, error_size, "cannot read the window size: %s", SDL_GetError());
         return false;
     }
 
-    out.width = w;
-    out.height = h;
-    out.pitch = w * 4;
-    out.argb.resize((size_t)out.pitch * (size_t)h);
+    SDL_Rect area{0, 0, rw, rh};
+    if (crop && crop->w > 0 && crop->h > 0) {
+        SDL_Rect r = *crop;
+        if (r.x < 0) { r.w += r.x; r.x = 0; }
+        if (r.y < 0) { r.h += r.y; r.y = 0; }
+        if (r.x + r.w > rw) r.w = rw - r.x;
+        if (r.y + r.h > rh) r.h = rh - r.y;
+        if (r.w <= 0 || r.h <= 0) {
+            snprintf(error, error_size, "invalid capture rectangle");
+            return false;
+        }
+        area = r;
+    }
 
-    if (SDL_RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_ARGB8888,
+    out.width  = area.w;
+    out.height = area.h;
+    out.pitch  = out.width * 4;
+    out.argb.resize((size_t)out.pitch * (size_t)out.height);
+
+    if (SDL_RenderReadPixels(renderer, &area, SDL_PIXELFORMAT_ARGB8888,
                              out.argb.data(), out.pitch) != 0) {
         snprintf(error, error_size, "cannot read the window pixels: %s", SDL_GetError());
         return false;
@@ -201,9 +215,9 @@ bool write_png(const char* path, int width, int height,
 } // namespace
 
 bool screenshot_copy_to_clipboard(SDL_Renderer* renderer, char* error,
-                                  size_t error_size) {
+                                  size_t error_size, const SDL_Rect* crop) {
     Capture cap;
-    if (!capture_window(renderer, cap, error, error_size)) return false;
+    if (!capture_window(renderer, cap, crop, error, error_size)) return false;
 
     const size_t header_size = sizeof(BITMAPINFOHEADER);
     const size_t pixel_size = (size_t)cap.pitch * (size_t)cap.height;
@@ -262,14 +276,13 @@ bool screenshot_copy_to_clipboard(SDL_Renderer* renderer, char* error,
 }
 
 bool screenshot_save_png(SDL_Renderer* renderer, const char* path, char* error,
-                         size_t error_size) {
+                         size_t error_size, const SDL_Rect* crop) {
     if (!path || !path[0]) {
         snprintf(error, error_size, "no file name");
         return false;
     }
-
     Capture cap;
-    if (!capture_window(renderer, cap, error, error_size)) return false;
+    if (!capture_window(renderer, cap, crop, error, error_size)) return false;
 
     std::vector<unsigned char> rgba;
     argb_to_rgba(cap, rgba);

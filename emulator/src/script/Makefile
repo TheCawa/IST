@@ -15,8 +15,8 @@ DLL_DIR         = ../../dll
 
 CC      = gcc
 CXX     = g++
-CFLAGS  = -Wall -Wextra -std=c11 -I$(SRC_DIR)/include -I"$(SDL_INC_PATH)"
-CXXFLAGS= -Wall -Wextra -std=c++17 -I$(SRC_DIR)/include -I"$(SDL_INC_PATH)"
+CFLAGS  = -Wall -Wextra -std=c11 -I$(SRC_DIR)/include -I"$(SDL_INC_PATH)" -O2
+CXXFLAGS= -Wall -Wextra -std=c++17 -I$(SRC_DIR)/include -I"$(SDL_INC_PATH)" -O2
 LDFLAGS = -L"$(SDL_LIB_PATH)" -static -static-libgcc -static-libstdc++ -lmingw32 -lSDL2main -Wl,-Bdynamic -lSDL2 -lcomdlg32 -Wl,-Bstatic -lwinhttp -lbcrypt
 
 TARGET_NAME = emulator.exe

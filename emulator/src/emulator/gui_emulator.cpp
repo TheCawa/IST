@@ -60,6 +60,7 @@ static std::vector<uint8_t>* g_lr_vram = nullptr;
 static void emu_live_resize_render(void);
 static uint32_t g_video_time_ms = 0;
 static uint32_t g_video_last_tick = 0;
+static SDL_Rect g_screen_rect = {0, 0, 0, 0};
 static float g_ui_scale = 1.0f;
 extern "C" uint32_t emu_video_ticks(void) { return g_video_time_ms; }
 
@@ -412,6 +413,36 @@ static void emu_apply_theme(int theme) {
     c[ImGuiCol_NavCursor]            = accent;
 }
 
+static std::wstring utf8_to_wide(const char* s) {
+    if (!s || !s[0]) return std::wstring();
+    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);
+    if (n <= 0) return std::wstring();
+    std::wstring out((size_t)(n - 1), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s, -1, out.data(), n);
+    return out;
+}
+
+static std::string wide_to_utf8(const wchar_t* w) {
+    if (!w || !w[0]) return std::string();
+    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+    if (n <= 0) return std::string();
+    std::string out((size_t)(n - 1), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, out.data(), n, nullptr, nullptr);
+    return out;
+}
+
+static std::wstring utf8_filter_to_wide(const char* filter) {
+    if (!filter) return std::wstring();
+    size_t len = 0;
+    while (filter[len] || filter[len + 1]) len++;
+    len += 2;  // двойной нулевой терминатор
+    int n = MultiByteToWideChar(CP_UTF8, 0, filter, (int)len, nullptr, 0);
+    if (n <= 0) return std::wstring();
+    std::wstring out((size_t)n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, filter, (int)len, out.data(), n);
+    return out;
+}
+
 // -----------------------------------------------------------------------------
 // BIOS browser state (files under i80148/PC48/BIOS/<cpu-model>/*.bin).
 // -----------------------------------------------------------------------------
@@ -460,38 +491,46 @@ static void emu_screenshot_save(void) {
 
 // Native Windows file-open dialog
 static bool open_file_dialog(char* out_path, size_t max_len, const char* filter, const char* title) {
-    char filename[MAX_PATH] = "";
-    OPENFILENAMEA ofn;
+    wchar_t filename[MAX_PATH] = L"";
+    std::wstring wfilter = utf8_filter_to_wide(filter);
+    std::wstring wtitle  = utf8_to_wide(title);
+    OPENFILENAMEW ofn;
     ZeroMemory(&ofn, sizeof(ofn));
     ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = nullptr;
-    ofn.lpstrFile = filename;
-    ofn.nMaxFile = sizeof(filename);
-    ofn.lpstrFilter = filter;
+    ofn.hwndOwner   = nullptr;
+    ofn.lpstrFile   = filename;
+    ofn.nMaxFile    = MAX_PATH;
+    ofn.lpstrFilter = wfilter.c_str();
     ofn.nFilterIndex = 1;
-    ofn.lpstrTitle = title;
+    ofn.lpstrTitle  = wtitle.c_str();
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-    if (!GetOpenFileNameA(&ofn)) return false;
-    strncpy(out_path, filename, max_len - 1);
+    if (!GetOpenFileNameW(&ofn)) return false;
+    std::string utf8 = wide_to_utf8(filename);
+    strncpy(out_path, utf8.c_str(), max_len - 1);
     out_path[max_len - 1] = '\0';
     return true;
 }
 
-static bool save_file_dialog(char* out_path, size_t max_len, const char* filter, const char* title, const char* def_ext) {
-    char filename[MAX_PATH] = "";
-    OPENFILENAMEA ofn;
+static bool save_file_dialog(char* out_path, size_t max_len, const char* filter,
+                             const char* title, const char* def_ext) {
+    wchar_t filename[MAX_PATH] = L"";
+    std::wstring wfilter = utf8_filter_to_wide(filter);
+    std::wstring wtitle  = utf8_to_wide(title);
+    std::wstring wext    = def_ext ? utf8_to_wide(def_ext) : std::wstring();
+    OPENFILENAMEW ofn;
     ZeroMemory(&ofn, sizeof(ofn));
     ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = nullptr;
-    ofn.lpstrFile = filename;
-    ofn.nMaxFile = sizeof(filename);
-    ofn.lpstrFilter = filter;
+    ofn.hwndOwner   = nullptr;
+    ofn.lpstrFile   = filename;
+    ofn.nMaxFile    = MAX_PATH;
+    ofn.lpstrFilter = wfilter.c_str();
     ofn.nFilterIndex = 1;
-    ofn.lpstrTitle = title;
-    ofn.lpstrDefExt = def_ext;
+    ofn.lpstrTitle  = wtitle.c_str();
+    ofn.lpstrDefExt = wext.empty() ? nullptr : wext.c_str();
     ofn.Flags = OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR;
-    if (!GetSaveFileNameA(&ofn)) return false;
-    strncpy(out_path, filename, max_len - 1);
+    if (!GetSaveFileNameW(&ofn)) return false;
+    std::string utf8 = wide_to_utf8(filename);
+    strncpy(out_path, utf8.c_str(), max_len - 1);
     out_path[max_len - 1] = '\0';
     return true;
 }
@@ -525,8 +564,7 @@ static const char* emulator_config_file_path() {
 static void cfg_copy(char* dst, size_t dst_size, const char* src) {
     if (!dst || dst_size == 0) return;
     if (!src) src = "";
-    strncpy(dst, src, dst_size - 1);
-    dst[dst_size - 1] = '\0';
+    snprintf(dst, dst_size, "%s", src);
 }
 
 static void cfg_trim(char* s) {
@@ -1048,9 +1086,9 @@ bool emulator_switch_cpu(Cpu* cpu, const CpuBackend* new_backend, std::vector<ui
 
     for (int i = 0; i < DISK_MAX_DRIVES; i++) {
         if (saved_disk_paths[i][0]) {
-            strncpy(cpu->disk_drives[i].image_path, saved_disk_paths[i],
-                    sizeof(cpu->disk_drives[i].image_path) - 1);
-            cpu->disk_drives[i].image_path[sizeof(cpu->disk_drives[i].image_path) - 1] = '\0';
+            snprintf(cpu->disk_drives[i].image_path,
+                    sizeof(cpu->disk_drives[i].image_path),
+                    "%s", saved_disk_paths[i]);
         }
     }
 
@@ -1783,6 +1821,29 @@ static void emu_render_titlebar(void) {
     ImGui::PopStyleVar(2);
 }
 
+static void emu_record_screen_rect(SDL_Renderer* renderer, ImVec2 p0, ImVec2 p1) {
+    ImGuiIO& io = ImGui::GetIO();
+    int out_w = 0, out_h = 0;
+    if (!renderer ||
+        SDL_GetRendererOutputSize(renderer, &out_w, &out_h) != 0 ||
+        out_w <= 0 || out_h <= 0 ||
+        io.DisplaySize.x <= 0.0f || io.DisplaySize.y <= 0.0f) {
+        g_screen_rect = {0, 0, 0, 0};
+        return;
+    }
+
+    float sx = (float)out_w / io.DisplaySize.x;
+    float sy = (float)out_h / io.DisplaySize.y;
+
+    int x = (int)(p0.x * sx + 0.5f);
+    int y = (int)(p0.y * sy + 0.5f);
+    int w = (int)((p1.x - p0.x) * sx + 0.5f);
+    int h = (int)((p1.y - p0.y) * sy + 0.5f);
+
+    if (w > 0 && h > 0) g_screen_rect = {x, y, w, h};
+    else                g_screen_rect = {0, 0, 0, 0};
+}
+
 // Copy/save the frame that was just drawn (issue #15). Runs before
 // SDL_RenderPresent(), while the back buffer still holds the picture.
 static void emu_process_screenshot(SDL_Renderer* renderer) {
@@ -1790,13 +1851,18 @@ static void emu_process_screenshot(SDL_Renderer* renderer) {
     const int action = g_screenshot_action;
     g_screenshot_action = 0;
 
+    const SDL_Rect* crop =
+        (g_scale_mode && g_display_4_3 && g_screen_rect.w > 0 && g_screen_rect.h > 0)
+            ? &g_screen_rect
+            : nullptr;
+
     char error[256] = "";
     bool ok;
     if (action == 1) {
-        ok = screenshot_copy_to_clipboard(renderer, error, sizeof(error));
+        ok = screenshot_copy_to_clipboard(renderer, error, sizeof(error), crop);
         if (ok) emu_toast(tr("Screenshot copied to clipboard"));
     } else {
-        ok = screenshot_save_png(renderer, g_screenshot_path, error, sizeof(error));
+        ok = screenshot_save_png(renderer, g_screenshot_path, error, sizeof(error), crop);
         if (ok) {
             char text[600];
             snprintf(text, sizeof(text), tr("Screenshot saved: %s"), g_screenshot_path);
@@ -1963,6 +2029,7 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
                 ImGui::SetCursorPos(ImVec2(pos.x + (area.x - image_size.x) * 0.5f,
                                            pos.y + (area.y - image_size.y) * 0.5f));
                 ImGui::Image((ImTextureID)(intptr_t)screen_tex, image_size);
+                emu_record_screen_rect(renderer, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
                 if (!g_input_captured && ImGui::IsItemHovered() && ImGui::IsMouseClicked(0))
                     emulator_capture_input();
             }
@@ -2552,6 +2619,7 @@ void emulator_render(Cpu* cpu, SDL_Renderer* renderer, std::vector<uint8_t>& mem
     if (screen_tex) {
         ImVec2 image_size = emu_screen_size((float)display_w, (float)display_h);
         ImGui::Image((void*)(intptr_t)screen_tex, image_size);
+        emu_record_screen_rect(renderer, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
         if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(0)) {
             emulator_capture_input();
         }
