@@ -54,6 +54,7 @@
 	0x25	  - Audio
 	0x26	  - Network
 	0x27	  - XPB-IRQ
+ 0xE0-0xEF - User IRQs
  0xF0-0xFF - User interrupts
 	
  Interupts:

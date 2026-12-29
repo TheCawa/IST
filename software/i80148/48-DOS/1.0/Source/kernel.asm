@@ -3974,119 +3974,110 @@ errfill_clr:
     str.b xl1, [iy]
     jmp resolver_return
 
-    ; iy = string ptr
+; iy = string ptr
 resolver_chkdisk:
-    push fl
-    push ex1
-    push a7
-    push ex2
-    push ex3
-    push a0
-
-    xor ex7, ex7
-    lod.b xl1, [iy+1]
-    cmp.b xl1, 0x3A
-    jmp.ne resolver_chkdisk_end
-
-    lod.b xl1, [iy]
-    lod.dw a7, [0x00020116]
-    sub.b xl1, 0x41
-    cmp xl1, a7
-    jmp.eq resolver_ldroot
-
-    str.b xl1, [0x00020116]
-    push ex1
-    lod.dw ex1, [0x00020118]
-    cmp ex1, r0
-    pop ex1
-    str.dw a7, [0x00020116]
-    jmp.eq resolver_chkdisk_036
-    str.b xl1, [0x00020116]
-
-    push ix
-    xor ex2, ex2
-    copy ex3, ex2
-    inc ex3
-    ldi.dw ix, 0x000A3C00
-    lod.dw a0, [0x00030104]
-    callr a0
-
-    pop ix
-    lod.dw ex2, [0x000A3C04]
-    cmp.dw ex2, 0x9B010000
-    jmp.ne resolver_chkdisk_052
-
+	push fl
+	push ex1
+	push a7
+	push ex2
+	push ex3
+	push a0
+	xor ex7, ex7
+	lod.b xl1, [iy+1]
+	cmp.b xl1, 0x3A
+	jmp.ne resolver_chkdisk_end
+	lod.b xl1, [iy]
+	lod.dw a7, [0x00020116]
+	sub.b xl1, 0x41
+	cmp xl1, a7
+	jmp.eq resolver_ldroot
+	str.b xl1, [0x00020116]
+	push ex1
+	lod.dw ex1, [0x00020118]
+	cmp ex1, r0
+	pop ex1
+	str.dw a7, [0x00020116]
+	jmp.eq resolver_chkdisk_036
+	str.b xl1, [0x00020116]
+	push ix
+	xor ex2, ex2
+	copy ex3, ex2
+	inc ex3
+	ldi.dw ix, 0x0004FC00
+	lod.dw a0, [0x00030104]
+	callr a0
+	pop ix
+	lod.dw ex2, [0x0004FC04]
+	cmp.dw ex2, 0x9B010000
+	jmp.ne resolver_chkdisk_052
 resolver_ldroot:
-    str.b a7, [0x00020116]
-    lod.dw ex2, [0x00060098]
-    push ix
-    ldi.dw ix, 0x00080000
-    xor ex3, ex3
-    inc ex3
-    lod.dw a0, [0x00060164]
-    callr a0
-    lod.dw a0, [0x00060068]
-    callr a0
-    lod.dw a7, [0x00020116]
-    pop ix
-    str.b xl1, [0x00020116]
-    str.b xl1, [0x00082642]
+	str.b a7, [0x00020116]
+	lod.dw ex2, [0x00060098]
+	push ix
+	ldi.dw ix, 0x00080000
+	xor ex3, ex3
+	inc ex3
+	lod.dw a0, [0x00060164]
+	callr a0
+	lod.dw a0, [0x00060068]
+	callr a0
+	ldi.dw ex3, 0xFFFFFFFF
+	str.dw ex3, [0x0006008C]
+	lod.dw a7, [0x00020116]
+	pop ix
+	str.b xl1, [0x00020116]
+	str.b xl1, [0x00082642]
 	lod.dw ex2, [0x00020118]
+	cmp ex2, r0
+	jmp.eq resolver_chkdisk_036
 	add.dw ex2, 4095
 	lsr ex2, 12
 	str.dw ex2, [0x00060088]
-    lod.dw ex2, [0x00020118]
-    cmp ex2, r0
-    jmp.eq resolver_chkdisk_036
-    add.dw ex2, 4095
-    lsr ex2, 12
-    inc ex2
-    inc ex2
-    xor ex3, ex3
-    inc ex3
-    push ix
-    ldi.dw ix, 0x00080000
-    lod.dw a0, [0x00060160]
-    callr a0
-    pop ix
-    push ix
-    push iy
-    lod.dw ex2, [0x00020118]
-    add.dw ex2, 4095
-    lsr ex2, 12
-    inc ex2
-    inc ex2
-    str.dw ex2, [0x00060098]
-    push ex2
-    ldi.dw ix, 0x000600DC
-    ldi.dw iy, 0x000600BC
-    ldi.dw a0, 32
+	inc ex2
+	inc ex2
+	xor ex3, ex3
+	inc ex3
+	push ix
+	ldi.dw ix, 0x00080000
+	lod.dw a0, [0x00060160]
+	callr a0
+	pop ix
+	push ix
+	push iy
+	lod.dw ex2, [0x00060088]
+	inc ex2
+	inc ex2
+	str.dw ex2, [0x00060098]
+	push ex2
+	ldi.dw ix, 0x000600DC
+	ldi.dw iy, 0x000600BC
+	ldi.dw a0, 32
 ldroot_sync:
-    lod.b xl1, [ix]
-    str.b xl1, [iy]
-    inc ix
-    inc iy
-    dec a0
-    jmp.nz ldroot_sync
-    pop ex2
-    str.dw ex2, [0x000600C8]
-    pop iy
-    pop ix
+	lod.b xl1, [ix]
+	str.b xl1, [iy]
+	inc ix
+	inc iy
+	dec a0
+	jmp.nz ldroot_sync
+	pop ex2
+	str.dw ex2, [0x000600C8]
+	pop iy
+	pop ix
 resolver_chkdisk_end:
-    pop a0
-    pop ex3
-    pop ex2
-    pop a7
-    pop ex1
-    pop fl
-    ret
+	pop a0
+	pop ex3
+	pop ex2
+	pop a7
+	pop ex1
+	pop fl
+	ret
 resolver_chkdisk_052:
-    str.dw a7, [0x00020116]
-    ldi.b xl7, 52
-    jmp resolver_chkdisk_end
+	str.dw a7, [0x00020116]
+	ldi.b xl7, 52
+	jmp resolver_chkdisk_end
 resolver_chkdisk_036:
-    ldi.b xl7, 36
-    jmp resolver_chkdisk_end
+	ldi.b xl7, 36
+	jmp resolver_chkdisk_end
     
 c816_00: .dd 0x00000000, 0x00000000, 0x00000000, 0x00000000
 c816_01: .dd 0x0000007E, 0x81A58181, 0xBD998181, 0x7E000000
