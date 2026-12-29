@@ -203,8 +203,11 @@ void download_worker() {
         ensure_parent_dirs(target);
         FILE* fp = fopen(staged.c_str(), "wb");
         if (!fp || fwrite(data.data(), 1, data.size(), fp) != data.size()) {
-            if (fp) fclose(fp); DeleteFileA(staged.c_str());
-            set_status(UpdateStatus::Error, "cannot write " + staged); finish(); return;
+            if (fp) fclose(fp);
+            DeleteFileA(staged.c_str());
+            set_status(UpdateStatus::Error, "cannot write " + staged);
+            finish();
+            return;
         }
         fclose(fp);
         g_staged.push_back(f.path);

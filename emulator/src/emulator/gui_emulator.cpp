@@ -1115,6 +1115,10 @@ bool emulator_switch_vc(Cpu* cpu, const VideoCard* new_vc, SDL_Renderer* rendere
         snprintf(title, sizeof(title), "%s - %s", g_current_backend ? g_current_backend->name : "cpu", g_vc->name);
         SDL_SetWindowTitle(g_window, title);
     }
+    if (cpu->backend) {
+        cpu_set_reg(cpu, cpu->backend->pc_register, 0x00000000);
+    }
+    cpu->halted = false;
     return true;
 }
 
@@ -2903,8 +2907,12 @@ bool emulator_handle_events(Cpu* cpu) {
 
                 if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                     char c = emu_key_ascii(e.key.keysym.scancode, e.key.keysym.mod);
-                    if (c) {
-                        input_feed_key_ex(cpu, c, emu_key_scancode(e.key.keysym.scancode));
+                    uint8_t sc = emu_key_scancode(e.key.keysym.scancode);
+                    // Feed keys that have either an ASCII byte or a scancode:
+                    // modifiers and other non-text keys must still reach
+                    // KBD_SCANCODE (issue #40).
+                    if (c || sc) {
+                        input_feed_key_ex(cpu, c, sc);
                     }
                 }
             }

@@ -1,5 +1,5 @@
 ; ===========================
-; CBIOS v0.4.0 - Cawa's BIOS
+; CBIOS v0.4.1 - Cawa's BIOS
 ; ===========================
 
 .org 0x000000
@@ -11,8 +11,8 @@ preinit:
     NOP
 
 biosman: .dd 0x000CB105
-biosver: .dd 0x00040000
-biosstr: .db "CBIOS v0.4.0", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+biosver: .dd 0x00040001
+biosstr: .db "CBIOS v0.4.1", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 rdsec:   .dd read_disk
 wrsec:   .dd write_disk
 
@@ -723,9 +723,17 @@ logo_install:
     PUSH IX
     PUSH IY
     PUSH A0
+    PUSH A2
+    XOR EX1, EX1
     LOD.B XL1, [0x0002001A]
     CMP.B XL1, 0x00
-    JMP.NE logo_install_done
+    JMP.E li_mode_ok
+    CMP.B XL1, 0x12
+    JMP.E li_mode_ok
+    CMP.B XL1, 0x13
+    JMP.E li_mode_ok
+    JMP logo_install_done
+li_mode_ok:
     LOD.DW EX1, [0x00020060]
     LDI.DW EX2, 80
     CMP EX1, EX2
@@ -733,7 +741,6 @@ logo_install:
     LOD.DW EX1, [logo_enabled]
     CMP EX1, R0
     JMP.E logo_install_done
-    PUSH A2
     LDI.DW EX6, 50
 li_wait:
     LOD.DW EX1, [0x0001FDB0]
@@ -743,46 +750,45 @@ li_wait:
     CALL psg_wait
     DEC EX6
     JMP.NZ li_wait
-    POP A2
     JMP logo_install_done
 li_mapready:
-    POP A2
-    LDI.DW IX, 0x0001F000
-    LDI.DW IY, 0x00048000
-    LDI.DW A0, 4096
-    CALL copy_block
-    LDI.DW IX, logo_glyph_data
-    LDI.DW IY, logo_code_table
+    LDI.DW IX, logo_code_table
+    LDI.DW IY, logo_glyph_data
+    LDI.DW A0, logo_backup
     XOR EX4, EX4
     LOD.B XL4, [LOGO_NGLYPH]
     CMP.B XL4, 0
     JMP.E li_patched
-    CMP.B XL4, 120
-    JMP.GR li_patched
-li_patch:
+li_glyph:
     XOR EX1, EX1
-    LOD.B XL1, [IY]
+    LOD.B XL1, [IX]
     LDI.DW EX2, 16
     MUL EX2, EX1
-    LDI.DW EX3, 0x00048000
-    ADD EX3, EX2
+    ADD.DW EX2, 0x0001F000
     LDI.DW EX5, 16
-li_glyph:
-    LOD.B XL1, [IX]
-    STR.B XL1, [EX3]
-    INC IX
-    INC EX3
+li_save:
+    LOD.B XL1, [EX2]
+    STR.B XL1, [A0]
+    INC EX2
+    INC A0
     DEC EX5
-    JMP.NZ li_glyph
+    JMP.NZ li_save
+    SUB.DW EX2, 16
+    LDI.DW EX5, 16
+li_put:
+    LOD.B XL1, [IY]
+    STR.B XL1, [EX2]
     INC IY
+    INC EX2
+    DEC EX5
+    JMP.NZ li_put
+    INC IX
     DEC XL4
-    JMP.NZ li_patch
+    JMP.NZ li_glyph
 li_patched:
-    LDI.DW EX1, 0x00048000
-    STR.DW EX1, [0x00020016]
-    STR.DW EX1, [0x00020014]
     CALL logo_draw
 logo_install_done:
+    POP A2
     POP A0
     POP IY
     POP IX
@@ -868,29 +874,41 @@ logo_restore:
     PUSH EX1
     PUSH EX2
     PUSH EX3
+    PUSH EX4
+    PUSH EX5
     PUSH EX6
+    PUSH EX7
     PUSH IX
+    PUSH IY
     PUSH A0
     PUSH A1
-    LDI.DW EX1, 0x0001F000
-    STR.DW EX1, [0x00020016]
-    LDI.DW EX1, 0x0001E800
-    STR.DW EX1, [0x00020015]
-    LOD.DW EX2, [0x0002001E]
-    LDI.DW EX3, 0x0000FFFF
-    AND EX2, EX3
-    LDI.DW EX3, 8
-    CMP EX2, EX3
-    JMP.NE lr_map16
-    LDI.DW EX1, 0x0001E800
-    JMP lr_setbase
-lr_map16:
-    LDI.DW EX1, 0x0001F000
-lr_setbase:
-    STR.DW EX1, [0x00020014]
     LOD.DW A1, [logo_active]
     CMP A1, R0
     JMP.E lr_done
+    LDI.DW IX, logo_code_table
+    LDI.DW IY, logo_backup
+    XOR EX4, EX4
+    LOD.B XL4, [LOGO_NGLYPH]
+    CMP.B XL4, 0
+    JMP.E lr_cells
+lr_glyph:
+    XOR EX1, EX1
+    LOD.B XL1, [IX]
+    LDI.DW EX2, 16
+    MUL EX2, EX1
+    ADD.DW EX2, 0x0001F000
+    LDI.DW EX5, 16
+lr_put:
+    LOD.B XL1, [IY]
+    STR.B XL1, [EX2]
+    INC IY
+    INC EX2
+    DEC EX5
+    JMP.NZ lr_put
+    INC IX
+    DEC XL4
+    JMP.NZ lr_glyph
+lr_cells:
     XOR EX1, EX1
     XOR EX2, EX2
     LOD.B XL1, [LOGO_TW]
@@ -914,8 +932,12 @@ lr_col:
 lr_done:
     POP A1
     POP A0
+    POP IY
     POP IX
+    POP EX7
     POP EX6
+    POP EX5
+    POP EX4
     POP EX3
     POP EX2
     POP EX1
@@ -3126,7 +3148,7 @@ ch_dbr: .db 0xBC
 ch_dlj: .db 0xCC
 ch_drj: .db 0xB9
 
-msg_init:             .db "Init CBIOS v0.4.0", 0
+msg_init:             .db "Init CBIOS v0.4.1", 0
 msg_ram:              .db "RAM:", 0
 msg_kb:               .db "KB", 0
 msg_loading:          .db "Starting system disk . . .", 0
@@ -3168,7 +3190,7 @@ bm_dash8:             .db "--------", 0
 msg_setup_title:      .db " CBIOS SETUP UTILITY ", 0
 msg_setup_help:       .db " Arrows/Enter/Esc", 0
 s_cpu:                .db "CPU      : i80148", 0
-s_bios:               .db "BIOS     : CBIOS v0.4.0", 0
+s_bios:               .db "BIOS     : CBIOS v0.4.1", 0
 s_mem:                .db "Memory   : ", 0
 s_kb:                 .db "KB", 0
 s_vmode:              .db "> BIOS video mode - [", 0
@@ -3534,3 +3556,5 @@ bm_scratch:                     ; 1024 bytes
 bm_stat:                        ; 4 dword: 0 empty / 1 present / 2 bootable
 .org 0x00040510
 bm_sig:                         ; 4 dword: signature bytes 4-7
+.org 0x00048000
+logo_backup:                    ; 76 * 16 = 1216 байт

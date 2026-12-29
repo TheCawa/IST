@@ -476,7 +476,8 @@ uint32_t disk_read_dword(Cpu* cpu, uint32_t addr) {
 
 // Advance the shared keyboard FIFO to the next buffered key (GUI mode).
 // Returns the FIFO index or -1 if empty. kbd_read_ascii / kbd_read_scancode
-// read different fields of the same slot, so they stay in sync.
+// consume the same slot, so a key is delivered as ASCII or as a scancode,
+// never both (issue #40).
 static int32_t kbd_pop_key(Cpu* cpu) {
     if (!cpu || cpu->kbd_buffer_pos >= cpu->kbd_buffer_len) return -1;
     int32_t i = cpu->kbd_buffer_pos++;
@@ -521,9 +522,10 @@ uint8_t kbd_read_ascii(Cpu* cpu) {
 }
 
 uint8_t kbd_read_scancode(Cpu* cpu) {
-    // Peek the scancode of the head FIFO slot (does not consume it), so a
-    // program can read KBD_SCANCODE then KBD_ASCII and receive a matching pair.
-    if (!cpu || !cpu->gui_mode) return 0;
-    if (cpu->kbd_buffer_pos < cpu->kbd_buffer_len) return cpu->kbd_scancodes[cpu->kbd_buffer_pos];
+    // Reading KBD_SCANCODE consumes the head FIFO slot, just like KBD_ASCII.
+    // Otherwise a polling loop would read the same scancode forever after the
+    // first key press (issue #40).
+    int32_t i = kbd_pop_key(cpu);
+    if (i >= 0) return cpu->kbd_scancodes[i];
     return 0;
 }
