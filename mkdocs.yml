@@ -1,5 +1,5 @@
 site_name: IST Documentation
-site_url: https://TheCawa.github.io/IST/
+site_url: https://thecawa.github.io/IST/
 repo_url: https://github.com/TheCawa/IST
 theme:
   name: material
