@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://TheCawa.github.io/IST/architecture/overview/">
+        <link rel="canonical" href="https://thecawa.github.io/IST/architecture/overview/">
       
       
         <link rel="prev" href="../">
@@ -2516,7 +2516,7 @@
 <p>Система поддерживает два класса прерываний:</p>
 <ul>
 <li><strong>Исключения</strong> (<code>0x00</code>–<code>0x1F</code>) - деление на ноль, отладочные ловушки, неизвестный опкод и т.д.</li>
-<li><strong>Аппаратные прерывания</strong> (<code>0x20</code>–<code>0x27</code>) - таймер, диск, GPU, клавиатура, мышь, аудио, сеть, XPB.</li>
+<li><strong>Аппаратные прерывания</strong> - таймер (<code>0x20</code>), клавиатура (<code>0x21</code>), мышь (<code>0x22</code>). В BIOS Standard векторы <code>0x21</code>–<code>0x27</code> также закреплены за диском, GPU, клавиатурой, мышью, аудио, сетью и XPB, но текущий эмулятор эти источники через IRQ не обслуживает (подробности - в разделе <a href="../interrupts/">Прерывания</a>).</li>
 </ul>
 <p>Обработчики находятся через таблицу дескрипторов прерываний (<code>IDTR</code>).</p>
 <p>Подробности - в разделе <a href="../interrupts/">Прерывания</a>.</p>

@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://TheCawa.github.io/IST/architecture/psg/">
+        <link rel="canonical" href="https://thecawa.github.io/IST/architecture/psg/">
       
       
         <link rel="prev" href="../devices/">
@@ -2691,7 +2691,7 @@
 </tr>
 <tr>
 <td>Аппаратное прерывание</td>
-<td>нет (вектор <code>25h</code> зарезервирован, PSG его не выставляет)</td>
+<td>нет</td>
 </tr>
 </tbody>
 </table>
@@ -2781,9 +2781,9 @@
 <tr>
 <td><code>0x000200BE</code></td>
 <td><code>PSG_ENV_LEVEL</code></td>
-<td>R</td>
+<td>R/W</td>
 <td>8 бит</td>
-<td>Текущий уровень огибающей (0-15)</td>
+<td>Текущий уровень огибающей (0-15); запись задаёт уровень</td>
 </tr>
 </tbody>
 </table>
@@ -2791,7 +2791,7 @@
 <ul>
 <li>Чтение: <code>LOD.B</code> и <code>LOD.W</code>. Чтение <code>LOD.DW</code> из блока PSG не поддерживается и возвращает содержимое ОЗУ, а не регистр.</li>
 <li>Запись: <code>STR.B</code> и <code>STR.W</code> (а также <code>STR.DW</code> - эмулятор разложит dword на два слова, старшее слово по младшему адресу).</li>
-<li><code>PSG_ENV_LEVEL</code> только для чтения: запись принимается, но генератор огибающей сразу перезаписывает значение.</li>
+<li><code>PSG_ENV_LEVEL</code> доступен для чтения и записи: запись задаёт уровень 0–15, но при работающей огибающей следующий тик генератора перезаписывает значение. При выключенной огибающей (<code>PSG_ENV_SHAPE = 0</code>) или нулевом периоде генератор поддерживает уровень равным 15.</li>
 </ul>
 <h2 id="тон">Тон<a class="headerlink" href="#тон" title="Permanent link">&para;</a></h2>
 <p>Каждый канал переключает выход каждый раз, когда счётчик досчитает до периода. Поэтому полный период прямоугольной волны - два шага счётчика:</p>

@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://TheCawa.github.io/IST/architecture/interrupts/">
+        <link rel="canonical" href="https://thecawa.github.io/IST/architecture/interrupts/">
       
       
         <link rel="prev" href="../xpb/">
@@ -2423,49 +2423,25 @@
 <td><code>20h</code></td>
 <td>Timer</td>
 <td>IRQ</td>
-<td>Таймер</td>
+<td>Таймер (PIT)</td>
 </tr>
 <tr>
 <td><code>21h</code></td>
-<td>Disk</td>
-<td>IRQ</td>
-<td>Дисковый контроллер</td>
-</tr>
-<tr>
-<td><code>22h</code></td>
-<td>GPU</td>
-<td>IRQ</td>
-<td>Видеокарта</td>
-</tr>
-<tr>
-<td><code>23h</code></td>
 <td>Keyboard</td>
 <td>IRQ</td>
 <td>Клавиатура</td>
 </tr>
 <tr>
-<td><code>24h</code></td>
+<td><code>22h</code></td>
 <td>Mouse</td>
 <td>IRQ</td>
 <td>Мышь</td>
 </tr>
 <tr>
-<td><code>25h</code></td>
-<td>Audio</td>
-<td>IRQ</td>
-<td>Аудио (PSG)</td>
-</tr>
-<tr>
-<td><code>26h</code></td>
-<td>Network</td>
-<td>IRQ</td>
-<td>Сеть</td>
-</tr>
-<tr>
-<td><code>27h</code></td>
-<td>XPB-IRQ</td>
-<td>IRQ</td>
-<td>XPB-шина</td>
+<td><code>23h</code>–<code>27h</code></td>
+<td>-</td>
+<td>Reserved</td>
+<td>Эмулятор эти IRQ не генерирует</td>
 </tr>
 <tr>
 <td>## Вычисление адреса обработчика</td>
@@ -2513,7 +2489,7 @@
 <li><code>CLI</code> - запретить прерывания.</li>
 <li><code>STI</code> - разрешить прерывания.</li>
 </ul>
-<p>Также есть регистр <code>IRQ_MASK</code>, который управляет маскированием отдельных источников.</p>
+<p>Регистр <code>IRQ_MASK</code> (<code>0x00020003</code>) в текущем эмуляторе аппаратно не реализован: это обычная ячейка памяти (в <code>PC.txt</code> помечена как <code>formal</code>), поэтому маскирования отдельных источников через неё нет. Эмулятор проверяет только общий флаг разрешения прерываний (<code>CLI</code>/<code>STI</code>) и внутренние флаги ожидания таймера, клавиатуры и мыши.</p>
 <h2 id="обработка-прерывания">Обработка прерывания<a class="headerlink" href="#обработка-прерывания" title="Permanent link">&para;</a></h2>
 <p>При возникновении прерывания:</p>
 <ol>

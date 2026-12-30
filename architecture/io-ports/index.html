@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://TheCawa.github.io/IST/architecture/io-ports/">
+        <link rel="canonical" href="https://thecawa.github.io/IST/architecture/io-ports/">
       
       
         <link rel="prev" href="../memory/">
@@ -2666,7 +2666,7 @@
 <tr>
 <td><code>0013h</code></td>
 <td><code>00020013h</code></td>
-<td>R</td>
+<td>R/W</td>
 <td><code>ERROR_CODE</code></td>
 <td>Код последней ошибки</td>
 </tr>
@@ -2791,6 +2791,9 @@
 </tr>
 </tbody>
 </table>
+<p><code>CHARMAP_BASE88</code> и <code>CHARMAP_BASE816</code> хранят адреса карт символов для глифов
+8x8 и 8x16. При совпадении текущей высоты глифа (<code>CHAR_RES</code>) с записываемым
+регистром активная карта <code>CHARMAP_BASE</code> обновляется сразу.</p>
 <p><strong>Команды <code>TERM_COMMAND</code>:</strong></p>
 <table>
 <thead>
@@ -3035,6 +3038,19 @@ big-endian (как и вся шина данных i48): чтение <code>dwor
 </tr>
 </tbody>
 </table>
+<p>Чтение <code>RNG_RAND</code> поддерживается в двух размерах: байт (<code>LOD.B</code>) и dword
+(<code>LOD.DW</code>). Каждое чтение сначала продвигает 32-битный LCG
+(<code>state = state * 1103515245 + 12345</code>), затем байтовое чтение возвращает биты
+16–23 нового состояния, а dword — всё состояние целиком. Чтение словом
+(<code>LOD.W</code>) устройством не обрабатывается и уходит в обычную память.</p>
+<p><code>RNG_SEED</code> принимает байт (заменяет младшие 8 бит состояния) или dword
+(задаёт состояние целиком). Запись в <code>RNG_RAND</code> игнорируется. Начальное
+состояние после сброса — <code>0x12345678</code>.</p>
+<blockquote>
+<p>Вкладка <strong>MEMORY DUMP</strong> в GUI показывает обычную память по адресам, а не
+результаты MMIO-чтения, поэтому <code>RNG_RAND</code> там не виден (выглядит как ноль
+или обычная память). Читайте регистр инструкциями <code>LOD.B</code>/<code>LOD.DW</code>.</p>
+</blockquote>
 <h3 id="сопроцессор-с-плавающей-точкой-fpu">Сопроцессор с плавающей точкой (FPU)<a class="headerlink" href="#сопроцессор-с-плавающей-точкой-fpu" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -3064,16 +3080,16 @@ big-endian (как и вся шина данных i48): чтение <code>dwor
 <tr>
 <td><code>0098h</code></td>
 <td><code>00020098h</code></td>
-<td>W</td>
+<td>R/W</td>
 <td><code>FPU_OP</code></td>
-<td>Код операции (выполняется сразу)</td>
+<td>Код операции (запись выполняет операцию, чтение возвращает последний код)</td>
 </tr>
 <tr>
 <td><code>009Ch</code></td>
 <td><code>0002009Ch</code></td>
-<td>R</td>
+<td>R/W</td>
 <td><code>FPU_RESULT</code></td>
-<td>Результат</td>
+<td>Результат (чтение/запись)</td>
 </tr>
 <tr>
 <td><code>00A0h</code></td>
@@ -3169,9 +3185,9 @@ big-endian (как и вся шина данных i48): чтение <code>dwor
 <tr>
 <td><code>00BEh</code></td>
 <td><code>000200BEh</code></td>
-<td>R</td>
+<td>R/W</td>
 <td><code>PSG_ENV_LEVEL</code></td>
-<td>Текущий уровень огибающей (0-15), только чтение</td>
+<td>Текущий уровень огибающей (0-15); запись задаёт уровень, но генератор огибающей перезаписывает его</td>
 </tr>
 </tbody>
 </table>
@@ -3191,9 +3207,9 @@ big-endian (как и вся шина данных i48): чтение <code>dwor
 <tr>
 <td><code>0200h</code></td>
 <td><code>00020200h</code></td>
-<td>R/W</td>
+<td>R</td>
 <td><code>DEV_CLASS_COUNT</code></td>
-<td>Количество классов</td>
+<td>Количество классов (запись игнорируется)</td>
 </tr>
 <tr>
 <td><code>0201h</code></td>

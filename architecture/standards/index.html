@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://TheCawa.github.io/IST/architecture/standards/">
+        <link rel="canonical" href="https://thecawa.github.io/IST/architecture/standards/">
       
       
         <link rel="prev" href="../overview/">
@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#стандарты" class="md-skip">
+        <a href="#стандарт-bios-ist" class="md-skip">
           Перейти к содержанию
         </a>
       
@@ -761,10 +761,132 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#в-разработке" class="md-nav__link">
+  <a href="#1-заголовок-bios" class="md-nav__link">
     <span class="md-ellipsis">
       
-        В разработке...
+        1. Заголовок BIOS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-функции-bios" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Функции BIOS
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Функции BIOS">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#пример-вызова-чтение-секторов" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Пример вызова: чтение секторов
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-прерывания-и-сервисы" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Прерывания и сервисы
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Прерывания и сервисы">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#аппаратные-прерывания-и-исключения" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Аппаратные прерывания и исключения
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#программные-прерывания" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Программные прерывания
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#точки-входа-в-области-device-calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Точки входа в области DEVICE CALLS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-служебные-таблицы-в-cmos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Служебные таблицы в CMOS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-настройки-bios-cmos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Настройки BIOS (CMOS)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-загрузка-ос" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Загрузка ОС
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-шаблон-инициализации-bios" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Шаблон инициализации BIOS
       
     </span>
   </a>
@@ -2275,10 +2397,132 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#в-разработке" class="md-nav__link">
+  <a href="#1-заголовок-bios" class="md-nav__link">
     <span class="md-ellipsis">
       
-        В разработке...
+        1. Заголовок BIOS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-функции-bios" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Функции BIOS
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Функции BIOS">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#пример-вызова-чтение-секторов" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Пример вызова: чтение секторов
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-прерывания-и-сервисы" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Прерывания и сервисы
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Прерывания и сервисы">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#аппаратные-прерывания-и-исключения" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Аппаратные прерывания и исключения
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#программные-прерывания" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Программные прерывания
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#точки-входа-в-области-device-calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Точки входа в области DEVICE CALLS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-служебные-таблицы-в-cmos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Служебные таблицы в CMOS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-настройки-bios-cmos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Настройки BIOS (CMOS)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-загрузка-ос" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Загрузка ОС
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-шаблон-инициализации-bios" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Шаблон инициализации BIOS
       
     </span>
   </a>
@@ -2305,141 +2549,593 @@
   
 
 
-<h1 id="стандарты">Стандарты<a class="headerlink" href="#стандарты" title="Permanent link">&para;</a></h1>
-<h2 id="в-разработке">В разработке...<a class="headerlink" href="#в-разработке" title="Permanent link">&para;</a></h2>
-<p>На данный момент существует сырой файл <code>Standards.txt</code></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a> ========================================
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  BIOS STANDARD
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a> ========================================
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a> Calls and interupts
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a> -------------------
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a> IRQ:
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    0x00      - #DE (Divide by zero)
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    0x01      - #DB (Debug)
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    0x02      - #BP (Breakpoint)
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    0x03      - #OF (Overflow)
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    0x04      - #UO (Unknown opcode)
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    0x05-0x1F - Reserved
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    ---------
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    0x20      - Timer
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    0x21      - Disk
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    0x22      - GPU
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>    0x23      - Keyboard
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>    0x24      - Mouse
-<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>    0x25      - Audio
-<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    0x26      - Network
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>    0x27      - XPB-IRQ
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a> Interupts:
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a> -# EX1 - func; EX2 - arg1; EX3 - arg2; EX4 - arg3
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>    0x49      - KBD-INT
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>    0x50      - Video services
-<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>         0x00 - Set video mode
-<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>         0x01 - Set cursor shape
-<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>
-<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>    0x51      - Disk services
-<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>         0x00 - Get disk parameters
-<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>         0x01 - Read sector
-<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a>         0x02 - Write sector
-<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>
-<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>    !!! Not done yet !!!
-<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>
-<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>
-<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a> Calls:
-<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a> -# Example (read sector):
-<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a> -#     LDI.dw IX, 0x00060400   ; dest
-<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a> -#     LDI.dw EX2, 1   ; #1 sector
-<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a> -#     LDI.dw EX3, 8   ; 8 sectors
-<a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a> -#     LOD.dw A1, [0x000300104] ; rd_disk
-<a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a> -#     CALLR A1
-<a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>
-<a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>    0x00030104 - Read disk (IX - dest; EX2 - LBA ptr; EX3 - LBA ctr)
-<a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>    0x00030108 - Write disk (IX - src; EX2 - LBA ptr; EX3 - LBA ctr)
-<a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>    0x0004FC00 - Video service (EX1 - func; EX2 - arg1; EX3 - arg2; EX4 - arg3)
-<a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>    0x0004FC04 - Disk services (EX1 - func; IX - dest/src; EX2 - LBA ptr; EX3 - LBA ctr)
-<a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>    0x0004FC08 - Serial port services
-<a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>    0x0004FC0C - Parallel port services
-<a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>    0x0004FC10 - Kbd services
-<a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>    0x0004FC14 - XPB services
-<a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a>    0x0004FC18-0x0004FDFC - Reserved
-<a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a>    0x0004FE00-0x0004FFFC - System calls
-<a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a>
-<a id="__codelineno-0-60" name="__codelineno-0-60" href="#__codelineno-0-60"></a> BOOTLOAD
-<a id="__codelineno-0-61" name="__codelineno-0-61" href="#__codelineno-0-61"></a> --------
-<a id="__codelineno-0-62" name="__codelineno-0-62" href="#__codelineno-0-62"></a> BIOS load 1 sector (1024b) in memory (0x00060000) and jumps to 0x00060008, because 0x00060000-0x00060007 means signature
-<a id="__codelineno-0-63" name="__codelineno-0-63" href="#__codelineno-0-63"></a>
-<a id="__codelineno-0-64" name="__codelineno-0-64" href="#__codelineno-0-64"></a> SCROLL=OFF
-<a id="__codelineno-0-65" name="__codelineno-0-65" href="#__codelineno-0-65"></a> CURSOR=OFF
-<a id="__codelineno-0-66" name="__codelineno-0-66" href="#__codelineno-0-66"></a> VC_MODE=0x00 (80x25; 16 colors)
-<a id="__codelineno-0-67" name="__codelineno-0-67" href="#__codelineno-0-67"></a> TERM_ATTR=0x07
-<a id="__codelineno-0-68" name="__codelineno-0-68" href="#__codelineno-0-68"></a>
-<a id="__codelineno-0-69" name="__codelineno-0-69" href="#__codelineno-0-69"></a>CASM148:
-<a id="__codelineno-0-70" name="__codelineno-0-70" href="#__codelineno-0-70"></a>    CLI
-<a id="__codelineno-0-71" name="__codelineno-0-71" href="#__codelineno-0-71"></a>    LDI.dw BP, 0xB007AB1E
-<a id="__codelineno-0-72" name="__codelineno-0-72" href="#__codelineno-0-72"></a>    PUSH EX1
-<a id="__codelineno-0-73" name="__codelineno-0-73" href="#__codelineno-0-73"></a>    PUSH A7
-<a id="__codelineno-0-74" name="__codelineno-0-74" href="#__codelineno-0-74"></a>    LDI.dw A7, 0x00020019
-<a id="__codelineno-0-75" name="__codelineno-0-75" href="#__codelineno-0-75"></a>    LDI.b XL1, 0x01
-<a id="__codelineno-0-76" name="__codelineno-0-76" href="#__codelineno-0-76"></a>    STR.b XL1, [A7]
-<a id="__codelineno-0-77" name="__codelineno-0-77" href="#__codelineno-0-77"></a>    STR.b R0, [A7+1]
-<a id="__codelineno-0-78" name="__codelineno-0-78" href="#__codelineno-0-78"></a>    LDI.b XL1, 0x07
-<a id="__codelineno-0-79" name="__codelineno-0-79" href="#__codelineno-0-79"></a>    STR.b XL1, [A7+2]
-<a id="__codelineno-0-80" name="__codelineno-0-80" href="#__codelineno-0-80"></a>    LDI.b XL1, 0x03
-<a id="__codelineno-0-81" name="__codelineno-0-81" href="#__codelineno-0-81"></a>    STR.b XL1, [A7]
-<a id="__codelineno-0-82" name="__codelineno-0-82" href="#__codelineno-0-82"></a>    LDI.b XL1, 0x05
-<a id="__codelineno-0-83" name="__codelineno-0-83" href="#__codelineno-0-83"></a>    STR.b XL1, [A7]
-<a id="__codelineno-0-84" name="__codelineno-0-84" href="#__codelineno-0-84"></a>    POP A7
-<a id="__codelineno-0-85" name="__codelineno-0-85" href="#__codelineno-0-85"></a>    POP EX1
-<a id="__codelineno-0-86" name="__codelineno-0-86" href="#__codelineno-0-86"></a>
-<a id="__codelineno-0-87" name="__codelineno-0-87" href="#__codelineno-0-87"></a> CMOS
-<a id="__codelineno-0-88" name="__codelineno-0-88" href="#__codelineno-0-88"></a> ----
-<a id="__codelineno-0-89" name="__codelineno-0-89" href="#__codelineno-0-89"></a> 0x00010000-0x000103FF (1024b; 4 bytes per vector; 256 vectors) - IDT (Interupt descriptor table)
-<a id="__codelineno-0-90" name="__codelineno-0-90" href="#__codelineno-0-90"></a> 0x00010400-0x000107FF (1024b; 4 bytes per vector; 256 vectors) - DLT (Device list table)
-<a id="__codelineno-0-91" name="__codelineno-0-91" href="#__codelineno-0-91"></a> 0x00010800-0x00010DFF (1024b; 8 bytes per vector; 128 vectors) - DDL (Disk Drive list)
-<a id="__codelineno-0-92" name="__codelineno-0-92" href="#__codelineno-0-92"></a> 0x00010C00-0x0001FFFF (62464b) - BIOS settings
-<a id="__codelineno-0-93" name="__codelineno-0-93" href="#__codelineno-0-93"></a>
-<a id="__codelineno-0-94" name="__codelineno-0-94" href="#__codelineno-0-94"></a>
-<a id="__codelineno-0-95" name="__codelineno-0-95" href="#__codelineno-0-95"></a> IDT vector: bytes 3-0 = service address
-<a id="__codelineno-0-96" name="__codelineno-0-96" href="#__codelineno-0-96"></a> DLT vector: byte #0 = Flags, byte #1 = Device class (Did), byte #2 = Vendor ID (Vid), byte #3 = ?
-<a id="__codelineno-0-97" name="__codelineno-0-97" href="#__codelineno-0-97"></a> DDL vector: bytes 3-0 = disk capacity (in sectors), byte #4 = Flags, bytes 5-7 = Reserved
-<a id="__codelineno-0-98" name="__codelineno-0-98" href="#__codelineno-0-98"></a>
-<a id="__codelineno-0-99" name="__codelineno-0-99" href="#__codelineno-0-99"></a> BIOS Settings (Example: FBIOS):
-<a id="__codelineno-0-100" name="__codelineno-0-100" href="#__codelineno-0-100"></a>    -# Addr = Base:Offset
-<a id="__codelineno-0-101" name="__codelineno-0-101" href="#__codelineno-0-101"></a>    -# Base = 0x00010C00
-<a id="__codelineno-0-102" name="__codelineno-0-102" href="#__codelineno-0-102"></a>
-<a id="__codelineno-0-103" name="__codelineno-0-103" href="#__codelineno-0-103"></a>    Offset - Ending - Length - Type   - Name
-<a id="__codelineno-0-104" name="__codelineno-0-104" href="#__codelineno-0-104"></a>
-<a id="__codelineno-0-105" name="__codelineno-0-105" href="#__codelineno-0-105"></a>    0x0000 - 0x001F - 32b    - string - BIOS Password
-<a id="__codelineno-0-106" name="__codelineno-0-106" href="#__codelineno-0-106"></a>    0x0020 - 0x0023 - 4b     - bitmap - BIOS Parameters
-<a id="__codelineno-0-107" name="__codelineno-0-107" href="#__codelineno-0-107"></a>    0x0024 - 0x0033 - 16b    - uint8  - Boot sequence
-<a id="__codelineno-0-108" name="__codelineno-0-108" href="#__codelineno-0-108"></a>
-<a id="__codelineno-0-109" name="__codelineno-0-109" href="#__codelineno-0-109"></a> Loading &amp; Saving CMOS
-<a id="__codelineno-0-110" name="__codelineno-0-110" href="#__codelineno-0-110"></a> ---------------------
-<a id="__codelineno-0-111" name="__codelineno-0-111" href="#__codelineno-0-111"></a> When you enter in setup: Copy memory block from 0x00010C00 to &lt;dest&gt;
-<a id="__codelineno-0-112" name="__codelineno-0-112" href="#__codelineno-0-112"></a>    (Number of bytes = Size of your CMOS settings; For example, it&#39;s 44 bytes for FBIOS: 32 bytes = password; 4 bytes = parameters; 16 bytes = boot sequence)
-<a id="__codelineno-0-113" name="__codelineno-0-113" href="#__codelineno-0-113"></a>    (While you change parameters, they save in &lt;dest&gt; area, and it flush to 0x00010C00 only when you save changes and exit from setup)
-<a id="__codelineno-0-114" name="__codelineno-0-114" href="#__codelineno-0-114"></a>
-<a id="__codelineno-0-115" name="__codelineno-0-115" href="#__codelineno-0-115"></a> When you exit setup with saving: Copy memory block from &lt;dest&gt; to 0x00010C00
-<a id="__codelineno-0-116" name="__codelineno-0-116" href="#__codelineno-0-116"></a>    (Number of bytes = Size of your CMOS settings; For example, it&#39;s 36 bytes for FBIOS: 32 bytes = password; 4 bytes = parameters; 8 bytes = boot sequence)
-<a id="__codelineno-0-117" name="__codelineno-0-117" href="#__codelineno-0-117"></a>
-<a id="__codelineno-0-118" name="__codelineno-0-118" href="#__codelineno-0-118"></a>
-<a id="__codelineno-0-119" name="__codelineno-0-119" href="#__codelineno-0-119"></a> BIOS BOOT SIGNATYRE
-<a id="__codelineno-0-120" name="__codelineno-0-120" href="#__codelineno-0-120"></a> -------------------
-<a id="__codelineno-0-121" name="__codelineno-0-121" href="#__codelineno-0-121"></a>    B0 07 AB 1E XX XX XX XX
-<a id="__codelineno-0-122" name="__codelineno-0-122" href="#__codelineno-0-122"></a>
-<a id="__codelineno-0-123" name="__codelineno-0-123" href="#__codelineno-0-123"></a> Insert these 8 bytes at the very beginning (sector 0) of the disk to designate it as bootable.
-<a id="__codelineno-0-124" name="__codelineno-0-124" href="#__codelineno-0-124"></a> The first 4 bytes (B0 07 AB 1E) represent a magic constant used by the BIOS to determine 
-<a id="__codelineno-0-125" name="__codelineno-0-125" href="#__codelineno-0-125"></a> whether the disk is bootable.
-<a id="__codelineno-0-126" name="__codelineno-0-126" href="#__codelineno-0-126"></a>
-<a id="__codelineno-0-127" name="__codelineno-0-127" href="#__codelineno-0-127"></a> The next 4 bytes (XX XX XX XX) are reserved for disk signatures, like FS, OS or bootloader
-<a id="__codelineno-0-128" name="__codelineno-0-128" href="#__codelineno-0-128"></a>
-<a id="__codelineno-0-129" name="__codelineno-0-129" href="#__codelineno-0-129"></a> BIOS must jump to 0x00060008!
-<a id="__codelineno-0-130" name="__codelineno-0-130" href="#__codelineno-0-130"></a>
-<a id="__codelineno-0-131" name="__codelineno-0-131" href="#__codelineno-0-131"></a> .p.s. 0xB007AB1E in hexspeak means &quot;BOOTABLE&quot;
+<h1 id="стандарт-bios-ist">Стандарт BIOS IST<a class="headerlink" href="#стандарт-bios-ist" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>Актуальная версия стандарта: <strong>0.4.1</strong> (22.12.2026).
+Исходный файл: <code>cpu/i80148/Standards.txt</code>.
+</p>
+</blockquote>
+<h2 id="1-заголовок-bios">1. Заголовок BIOS<a class="headerlink" href="#1-заголовок-bios" title="Permanent link">&para;</a></h2>
+<p>BIOS размещается с адреса <code>0x00000000</code>. Первые байты содержат точку входа и
+блок данных, по которому программы и загрузчик находят функции BIOS.</p>
+<table>
+<thead>
+<tr>
+<th>Смещение</th>
+<th>Размер</th>
+<th>Имя</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00000000</code></td>
+<td>8 байт</td>
+<td><code>preinit</code></td>
+<td>Точка входа BIOS: <code>CLI; JMP init; NOP</code> с выравниванием до 8 байт</td>
+</tr>
+<tr>
+<td><code>0x00000008</code></td>
+<td>4 байта</td>
+<td><code>BiosMan</code></td>
+<td>Идентификатор производителя BIOS</td>
+</tr>
+<tr>
+<td><code>0x0000000C</code></td>
+<td>4 байта</td>
+<td><code>BiosVer</code></td>
+<td>Версия BIOS (например, <code>0x000406B0</code> - FBIOS v0.4.1712)</td>
+</tr>
+<tr>
+<td><code>0x00000010</code></td>
+<td>32 байта</td>
+<td><code>BiosStr</code></td>
+<td>Строка производителя и версии, ASCII с завершающим <code>0x00</code>; длина всегда 32 байта</td>
+</tr>
+<tr>
+<td><code>0x00000030</code></td>
+<td>4 байта</td>
+<td><code>rd_disk</code></td>
+<td>Указатель на функцию чтения секторов диска</td>
+</tr>
+<tr>
+<td><code>0x00000034</code></td>
+<td>4 байта</td>
+<td><code>wr_disk</code></td>
+<td>Указатель на функцию записи секторов диска</td>
+</tr>
+<tr>
+<td><code>0x00000038</code></td>
+<td>4 байта</td>
+<td><code>print</code></td>
+<td>Указатель на функцию печати строки</td>
+</tr>
+<tr>
+<td><code>0x0000003C</code></td>
+<td>4 байта</td>
+<td><code>print_at</code></td>
+<td>Указатель на печать строки в заданной позиции</td>
+</tr>
+<tr>
+<td><code>0x00000040</code></td>
+<td>4 байта</td>
+<td><code>fill</code></td>
+<td>Указатель на заполнение прямоугольной области</td>
+</tr>
+<tr>
+<td><code>0x00000050</code></td>
+<td>4 байта</td>
+<td><code>draw_window</code></td>
+<td>Указатель на отрисовку окна</td>
+</tr>
+<tr>
+<td><code>0x00000054</code></td>
+<td>4 байта</td>
+<td><code>print_chars</code></td>
+<td>Указатель на печать повторяющегося символа</td>
+</tr>
+<tr>
+<td><code>0x00000058</code></td>
+<td>4 байта</td>
+<td><code>prchars_at</code></td>
+<td>Указатель на печать повторяющегося символа в позиции</td>
+</tr>
+</tbody>
+</table>
+<p>Примеры значений из текущих BIOS:</p>
+<table>
+<thead>
+<tr>
+<th>BIOS</th>
+<th><code>BiosMan</code></th>
+<th><code>BiosVer</code></th>
+<th><code>BiosStr</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FBIOS 0.4.1712</td>
+<td><code>0x000FB105</code></td>
+<td><code>0x000406B0</code></td>
+<td><code>FBIOS v0.4.1712</code></td>
+</tr>
+<tr>
+<td>CBIOS 0.4.0</td>
+<td><code>0x000CB105</code></td>
+<td><code>0x00040000</code></td>
+<td><code>CBIOS v0.4.0</code></td>
+</tr>
+<tr>
+<td>MinBIOS</td>
+<td><code>0x0000B105</code></td>
+<td>-</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p>Значения <code>BiosMan</code> <code>0x000FB105</code>, <code>0x000CB105</code> и <code>0x0000B105</code> уже заняты
+(FBIOS, CBIOS и MinBIOS соответственно). Новые BIOS не должны их повторять.</p>
+<h2 id="2-функции-bios">2. Функции BIOS<a class="headerlink" href="#2-функции-bios" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Смещение</th>
+<th>Имя</th>
+<th>Параметры</th>
+<th>Возврат / описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00000030</code></td>
+<td><code>rd_disk</code></td>
+<td><code>IX</code> - адрес буфера-приёмника; <code>EX2</code> - начальный LBA; <code>EX3</code> - число секторов</td>
+<td>Читает секторы с диска в память</td>
+</tr>
+<tr>
+<td><code>0x00000034</code></td>
+<td><code>wr_disk</code></td>
+<td><code>IX</code> - адрес буфера-источника; <code>EX2</code> - начальный LBA; <code>EX3</code> - число секторов</td>
+<td>Записывает секторы из памяти на диск</td>
+</tr>
+<tr>
+<td><code>0x00000038</code></td>
+<td><code>print</code></td>
+<td><code>IX</code> - адрес строки (ASCII, завершается <code>0x00</code>)</td>
+<td>Выводит строку в текущую позицию терминала</td>
+</tr>
+<tr>
+<td><code>0x0000003C</code></td>
+<td><code>print_at</code></td>
+<td><code>IX</code> - адрес строки; <code>A0</code> - X; <code>A1</code> - Y</td>
+<td>Выводит строку в заданную позицию</td>
+</tr>
+<tr>
+<td><code>0x00000040</code></td>
+<td><code>fill</code></td>
+<td><code>A0</code> - <code>X1Y1</code>; <code>A1</code> - <code>X2Y2</code>; <code>XL1</code> - символ; <code>XL2</code> - атрибут</td>
+<td>Заполняет область терминала</td>
+</tr>
+<tr>
+<td><code>0x00000050</code></td>
+<td><code>draw_window</code></td>
+<td><code>EX1</code> - ширина; <code>EX2</code> - высота; <code>EX3</code> - смещение; <code>EX4</code> - атрибут</td>
+<td>Рисует окно; возвращает <code>A0</code> - X, <code>A1</code> - Y внутренней области</td>
+</tr>
+<tr>
+<td><code>0x00000054</code></td>
+<td><code>print_chars</code></td>
+<td><code>XL7</code> - символ; <code>XL6</code> - количество</td>
+<td>Выводит символ <code>XL6</code> раз подряд</td>
+</tr>
+<tr>
+<td><code>0x00000058</code></td>
+<td><code>prchars_at</code></td>
+<td><code>XL7</code> - символ; <code>XL6</code> - количество; <code>A0</code> - X; <code>A1</code> - Y</td>
+<td>Выводит символ <code>XL6</code> раз в заданной позиции</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Примечание к параметрам.</strong> В <code>Standards.txt</code> для <code>draw_window</code> поля
+подписаны как <code>EX1 = height</code>, <code>EX2 = width</code>, однако обе текущие реализации
+(CBIOS 0.4.0 и FBIOS 0.4.1712) используют <code>EX1</code> как ширину (X), а <code>EX2</code> как
+высоту (Y). В сигнатурах <code>rd_disk</code>/<code>wr_disk</code> стандарт называет <code>EX2</code>
+«LBA ptr», но пример в стандарте и реализации передают в <code>EX2</code> само значение
+начального LBA.</p>
+</blockquote>
+<h3 id="пример-вызова-чтение-секторов">Пример вызова: чтение секторов<a class="headerlink" href="#пример-вызова-чтение-секторов" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">; Прочитать 8 секторов начиная с LBA 1 в буфер 0x00060400</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nf">LDI.dw</span><span class="w"> </span><span class="no">IX</span><span class="p">,</span><span class="w"> </span><span class="mi">0x00060400</span><span class="w">      </span><span class="c1">; адрес назначения</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nf">LDI.dw</span><span class="w"> </span><span class="no">EX2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w">              </span><span class="c1">; начальный LBA</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nf">LDI.dw</span><span class="w"> </span><span class="no">EX3</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="w">              </span><span class="c1">; число секторов</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nf">LOD.dw</span><span class="w"> </span><span class="no">A1</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mi">0x00030104</span><span class="p">]</span><span class="w">    </span><span class="c1">; указатель rd_disk из области DEVICE CALLS</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="nf">CALLR</span><span class="w"> </span><span class="no">A1</span>
 </code></pre></div>
+<blockquote>
+<p>В примере самого <code>Standards.txt</code> указан адрес <code>0x000300104</code> (лишний ноль) -
+корректный адрес точки входа: <code>0x00030104</code>.</p>
+</blockquote>
+<h2 id="3-прерывания-и-сервисы">3. Прерывания и сервисы<a class="headerlink" href="#3-прерывания-и-сервисы" title="Permanent link">&para;</a></h2>
+<h3 id="аппаратные-прерывания-и-исключения">Аппаратные прерывания и исключения<a class="headerlink" href="#аппаратные-прерывания-и-исключения" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Вектор</th>
+<th>Имя</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td><code>#DE</code></td>
+<td>Деление на ноль</td>
+</tr>
+<tr>
+<td><code>0x01</code></td>
+<td><code>#DB</code></td>
+<td>Отладка</td>
+</tr>
+<tr>
+<td><code>0x02</code></td>
+<td><code>#BP</code></td>
+<td>Точка останова</td>
+</tr>
+<tr>
+<td><code>0x03</code></td>
+<td><code>#OF</code></td>
+<td>Переполнение</td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td><code>#UO</code></td>
+<td>Неизвестный опкод</td>
+</tr>
+<tr>
+<td><code>0x05</code>–<code>0x1F</code></td>
+<td>-</td>
+<td>Зарезервировано</td>
+</tr>
+<tr>
+<td><code>0x20</code></td>
+<td>Timer</td>
+<td>Таймер</td>
+</tr>
+<tr>
+<td><code>0x21</code></td>
+<td>Disk</td>
+<td>Дисковый контроллер</td>
+</tr>
+<tr>
+<td><code>0x22</code></td>
+<td>GPU</td>
+<td>Видеокарта</td>
+</tr>
+<tr>
+<td><code>0x23</code></td>
+<td>Keyboard</td>
+<td>Клавиатура</td>
+</tr>
+<tr>
+<td><code>0x24</code></td>
+<td>Mouse</td>
+<td>Мышь</td>
+</tr>
+<tr>
+<td><code>0x25</code></td>
+<td>Audio</td>
+<td>Аудио (PSG)</td>
+</tr>
+<tr>
+<td><code>0x26</code></td>
+<td>Network</td>
+<td>Сеть</td>
+</tr>
+<tr>
+<td><code>0x27</code></td>
+<td>XPB-IRQ</td>
+<td>Прерывание шины XPB</td>
+</tr>
+<tr>
+<td><code>0xF0</code>–<code>0xFF</code></td>
+<td>-</td>
+<td>Пользовательские прерывания</td>
+</tr>
+</tbody>
+</table>
+<p>Адрес обработчика: <code>IDTR + (vector &lt;&lt; 2)</code>, то есть на каждый вектор отводится
+4 байта. Подробнее о механизме прерываний - в разделе
+<a href="../interrupts/">Прерывания и исключения</a>.</p>
+<h3 id="программные-прерывания">Программные прерывания<a class="headerlink" href="#программные-прерывания" title="Permanent link">&para;</a></h3>
+<p>Для сервисных вызовов используется соглашение: <code>EX1</code> - номер функции,
+<code>EX2</code> - аргумент 1, <code>EX3</code> - аргумент 2, <code>EX4</code> - аргумент 3.</p>
+<table>
+<thead>
+<tr>
+<th>Вектор</th>
+<th>Сервис</th>
+<th>Функции</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x49</code></td>
+<td>KBD-INT</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>0x50</code></td>
+<td>Video services</td>
+<td><code>0x00</code> - установить видеорежим; <code>0x01</code> - установить форму курсора</td>
+</tr>
+<tr>
+<td><code>0x51</code></td>
+<td>Disk services</td>
+<td><code>0x00</code> - получить параметры диска; <code>0x01</code> - прочитать сектор; <code>0x02</code> - записать сектор</td>
+</tr>
+</tbody>
+</table>
+<p>В стандарте 0.4.1 раздел сервисов помечен как «Not done yet» - часть функций
+ещё не реализована. В CBIOS 0.4.0 заполнена только точка <code>0x0004FC04</code>
+(<code>disk_isr</code>): она обрабатывает <code>EX1 = 1</code> (чтение) и <code>EX1 = 2</code> (запись);
+вызов с <code>EX1 = 0</code> («получить параметры диска») в текущей реализации ничего не
+делает.</p>
+<h3 id="точки-входа-в-области-device-calls">Точки входа в области DEVICE CALLS<a class="headerlink" href="#точки-входа-в-области-device-calls" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Адрес</th>
+<th>Назначение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00030104</code></td>
+<td>Read disk (дублирует <code>0x00000030</code>)</td>
+</tr>
+<tr>
+<td><code>0x00030108</code></td>
+<td>Write disk (дублирует <code>0x00000034</code>)</td>
+</tr>
+<tr>
+<td><code>0x0004FC00</code></td>
+<td>Video services (<code>EX1</code> - функция, <code>EX2</code>–<code>EX4</code> - аргументы)</td>
+</tr>
+<tr>
+<td><code>0x0004FC04</code></td>
+<td>Disk services (<code>EX1</code> - функция, <code>IX</code> - буфер, <code>EX2</code> - LBA, <code>EX3</code> - число секторов)</td>
+</tr>
+<tr>
+<td><code>0x0004FC08</code></td>
+<td>Serial port services</td>
+</tr>
+<tr>
+<td><code>0x0004FC0C</code></td>
+<td>Parallel port services</td>
+</tr>
+<tr>
+<td><code>0x0004FC10</code></td>
+<td>Keyboard services</td>
+</tr>
+<tr>
+<td><code>0x0004FC14</code></td>
+<td>XPB services</td>
+</tr>
+<tr>
+<td><code>0x0004FC18</code>–<code>0x0004FDFC</code></td>
+<td>Зарезервировано</td>
+</tr>
+<tr>
+<td><code>0x0004FE00</code>–<code>0x0004FFFC</code></td>
+<td>System calls</td>
+</tr>
+</tbody>
+</table>
+<p>В CBIOS 0.4.0 реально инициализируются <code>0x00030104</code>, <code>0x00030108</code> и
+<code>0x0004FC04</code>; остальные перечисленные точки остаются незаполненными.</p>
+<h2 id="4-служебные-таблицы-в-cmos">4. Служебные таблицы в CMOS<a class="headerlink" href="#4-служебные-таблицы-в-cmos" title="Permanent link">&para;</a></h2>
+<p>CMOS занимает диапазон <code>0x00010000</code>–<code>0x0001FFFF</code>. В его начале расположены
+таблицы, используемые BIOS и системными программами.</p>
+<table>
+<thead>
+<tr>
+<th>Область</th>
+<th>Адрес</th>
+<th>Размер</th>
+<th>Формат</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IDT</code> (Interrupt Descriptor Table)</td>
+<td><code>0x00010000</code>–<code>0x000103FF</code></td>
+<td>1024 байта (256 векторов × 4)</td>
+<td>Младшие 4 байта - адрес обработчика</td>
+</tr>
+<tr>
+<td><code>DLT</code> (Device List Table)</td>
+<td><code>0x00010400</code>–<code>0x000107FF</code></td>
+<td>1024 байта (256 записей × 4)</td>
+<td>Байт 0 - Flags; байт 1 - класс устройства (<code>Did</code>); байт 2 - <code>Vid</code>; байт 3 - зарезервировано</td>
+</tr>
+<tr>
+<td><code>DDL</code> (Disk Drive List)</td>
+<td><code>0x00010800</code>–<code>0x00010BFF</code></td>
+<td>1024 байта (128 записей × 8)</td>
+<td>Байты 0–3 - ёмкость диска в секторах; байт 4 - Flags; байты 5–7 - зарезервировано</td>
+</tr>
+<tr>
+<td>Настройки BIOS (CMOS settings)</td>
+<td>с <code>0x00010C00</code></td>
+<td>по стандарту до <code>0x0001D7FF</code></td>
+<td>См. следующий раздел</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>В <code>Standards.txt</code> диапазон DDL указан как <code>0x00010800</code>–<code>0x00010DFF</code>, но
+128 записей по 8 байт занимают ровно 1024 байта и заканчиваются на
+<code>0x00010BFF</code>; иначе DDL перекрывалась бы с настройками BIOS с <code>0x00010C00</code>.
+Карты символов находятся в конце CMOS (<code>0x0001E800</code>–<code>0x0001FFFF</code>, см.
+<a href="../memory/">Карта памяти</a>).</p>
+</blockquote>
+<p>CBIOS и FBIOS при инициализации устанавливают <code>IDTR = 0x00010000</code>.</p>
+<h2 id="5-настройки-bios-cmos">5. Настройки BIOS (CMOS)<a class="headerlink" href="#5-настройки-bios-cmos" title="Permanent link">&para;</a></h2>
+<p>База настроек BIOS - <code>0x00010C00</code>. Стандарт определяет следующие поля:</p>
+<table>
+<thead>
+<tr>
+<th>Смещение</th>
+<th>Размер</th>
+<th>Тип</th>
+<th>Назначение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td>32 байта</td>
+<td>строка</td>
+<td>Пароль BIOS</td>
+</tr>
+<tr>
+<td><code>0x20</code></td>
+<td>4 байта</td>
+<td>битовая маска</td>
+<td>Параметры BIOS</td>
+</tr>
+<tr>
+<td><code>0x24</code></td>
+<td>1 байт (в CBIOS - 4 байта)</td>
+<td>uint8</td>
+<td>Видеорежим при загрузке</td>
+</tr>
+</tbody>
+</table>
+<p>В CBIOS 0.4.0 используется 48-байтовый блок:</p>
+<table>
+<thead>
+<tr>
+<th>Смещение от <code>0x00010C00</code></th>
+<th>Размер</th>
+<th>Назначение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>+0x00</code></td>
+<td>32 байта</td>
+<td>Пароль BIOS</td>
+</tr>
+<tr>
+<td><code>+0x20</code></td>
+<td>4 байта</td>
+<td>Параметры (<code>bit0</code> - требовать пароль; <code>bit1</code> - отключить логотип; <code>bit2</code> - отключить звук; биты <code>4–5</code> - пропустить проверку сигнатуры загрузочного сектора)</td>
+</tr>
+<tr>
+<td><code>+0x24</code></td>
+<td>4 байта</td>
+<td>Видеорежим (младший байт; значения <code>&gt;= 0x24</code> сбрасываются в <code>0</code>)</td>
+</tr>
+<tr>
+<td><code>+0x28</code></td>
+<td>4 байта</td>
+<td>Загрузочный диск (<code>0</code>–<code>3</code> или <code>0xFFFFFFFF</code> - автоматический выбор)</td>
+</tr>
+<tr>
+<td><code>+0x2C</code></td>
+<td>4 байта</td>
+<td>Контрольная сумма</td>
+</tr>
+</tbody>
+</table>
+<p>Контрольная сумма вычисляется так, чтобы сумма всех 12 dword-полей (11 полей
+данных + поле контрольной суммы) была равна нулю, то есть
+<code>checksum = 0 - sum(first 11 dwords)</code>. При загрузке CBIOS проверяет сумму; при
+неверной сумме загружаются значения по умолчанию: пароль обнуляется,
+параметры и видеорежим равны <code>0</code>, загрузочный диск - <code>0xFFFFFFFF</code>.</p>
+<p>При работе с настройками рекомендуется копировать весь блок из <code>0x00010C00</code> в
+буфер в RAM, изменять его там и записывать обратно только при сохранении
+настроек. CBIOS 0.4.0 так и делает: копирует 48 байт в <code>cmos_temp</code>, проверяет
+и пересчитывает контрольную сумму, а при сохранении копирует блок обратно в
+<code>0x00010C00</code>.</p>
+<h2 id="6-загрузка-ос">6. Загрузка ОС<a class="headerlink" href="#6-загрузка-ос" title="Permanent link">&para;</a></h2>
+<ol>
+<li>BIOS читает первый сектор (1024 байта) загрузочного диска в память по
+   адресу <code>0x00060000</code>.</li>
+<li>Первые 8 байт сектора - сигнатура загрузчика:</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>B0 07 AB 1E XX XX XX XX
+</code></pre></div>
+<p><code>B0 07 AB 1E</code> (dword <code>0xB007AB1E</code>) - магическая константа загрузочного
+   сектора; <code>XX XX XX XX</code> зарезервированы под сигнатуру файловой системы, ОС
+   или загрузчика. <code>0xB007AB1E</code> в hexspeak читается как «BOOTABLE».
+3. BIOS передаёт управление на <code>0x00060008</code> (сразу после сигнатуры).</p>
+<p>Перед передачей управления стандарт требует установить состояние терминала:</p>
+<table>
+<thead>
+<tr>
+<th>Параметр</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SCROLL</code></td>
+<td><code>OFF</code></td>
+</tr>
+<tr>
+<td><code>CURSOR</code></td>
+<td><code>OFF</code></td>
+</tr>
+<tr>
+<td><code>VC_MODE</code></td>
+<td><code>0x00</code> (80×25, 16 цветов)</td>
+</tr>
+<tr>
+<td><code>TERM_ATTR</code></td>
+<td><code>0x07</code></td>
+</tr>
+</tbody>
+</table>
+<p>CBIOS 0.4.0 дополнительно очищает экран (<code>TERM_COMMAND = 0x01</code>) и, если в
+CMOS задан автоматический выбор диска (<code>0xFFFFFFFF</code>), перебирает диски <code>0</code>–<code>3</code>
+в поисках сигнатуры <code>0xB007AB1E</code>. Биты <code>4–5</code> параметров BIOS (<code>0x30</code>) позволяют
+пропустить проверку сигнатуры.</p>
+<h2 id="7-шаблон-инициализации-bios">7. Шаблон инициализации BIOS<a class="headerlink" href="#7-шаблон-инициализации-bios" title="Permanent link">&para;</a></h2>
+<p>Стандарт требует, чтобы BIOS начинался со следующей структуры:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="na">.org</span><span class="w"> </span><span class="mi">0x00000000</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="na">.text</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="nl">preinit:</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="nf">CLI</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nf">JMP</span><span class="w"> </span><span class="no">init</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nf">NOP</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="nl">biosman:</span><span class="w"> </span><span class="na">.dd</span><span class="w"> </span><span class="err">&lt;</span><span class="no">dword</span><span class="err">&gt;</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="nl">biosver:</span><span class="w"> </span><span class="na">.dd</span><span class="w"> </span><span class="err">&lt;</span><span class="no">dword</span><span class="err">&gt;</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="nl">biosstr:</span><span class="w"> </span><span class="na">.db</span><span class="w"> </span><span class="err">&lt;</span><span class="mi">32</span><span class="w"> </span><span class="no">bytes</span><span class="err">&gt;</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="nl">rdsec:</span><span class="w">   </span><span class="na">.dd</span><span class="w"> </span><span class="err">&lt;</span><span class="no">read</span><span class="w"> </span><span class="no">sector</span><span class="w"> </span><span class="no">function</span><span class="w"> </span><span class="no">label</span><span class="err">&gt;</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="nl">wrsec:</span><span class="w">   </span><span class="na">.dd</span><span class="w"> </span><span class="err">&lt;</span><span class="no">write</span><span class="w"> </span><span class="no">sector</span><span class="w"> </span><span class="no">function</span><span class="w"> </span><span class="no">label</span><span class="err">&gt;</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="nl">init:</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="nf">LDI.dw</span><span class="w"> </span><span class="no">IX</span><span class="p">,</span><span class="w"> </span><span class="mi">0x00020019</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">    </span><span class="nf">LDI.b</span><span class="w"> </span><span class="no">XL1</span><span class="p">,</span><span class="w"> </span><span class="mi">0x05</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">    </span><span class="nf">STR.b</span><span class="w"> </span><span class="no">XL1</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">IX</span><span class="p">]</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">    </span><span class="nf">LDI.b</span><span class="w"> </span><span class="no">XL1</span><span class="p">,</span><span class="w"> </span><span class="mi">0x03</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">    </span><span class="nf">STR.b</span><span class="w"> </span><span class="no">XL1</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">IX</span><span class="p">]</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">    </span><span class="nf">LDI.b</span><span class="w"> </span><span class="no">XL1</span><span class="p">,</span><span class="w"> </span><span class="mi">0x07</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">    </span><span class="nf">STR.b</span><span class="w"> </span><span class="no">XL1</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">IX</span><span class="err">+</span><span class="mi">2</span><span class="p">]</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">    </span><span class="nf">STR.b</span><span class="w"> </span><span class="no">R0</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">IX</span><span class="err">+</span><span class="mi">1</span><span class="p">]</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">    </span><span class="nf">LDI.b</span><span class="w"> </span><span class="no">XL1</span><span class="p">,</span><span class="w"> </span><span class="mi">0x01</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">    </span><span class="nf">STR.b</span><span class="w"> </span><span class="no">XL1</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">IX</span><span class="p">]</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w">    </span><span class="nf">LDI.dw</span><span class="w"> </span><span class="no">SP</span><span class="p">,</span><span class="w"> </span><span class="mi">0x0004FF00</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="w">    </span><span class="nf">LDI.dw</span><span class="w"> </span><span class="no">BP</span><span class="p">,</span><span class="w"> </span><span class="mi">0x00047F80</span>
+</code></pre></div>
+<p>Здесь <code>IX = 0x00020019</code> - адрес регистра <code>TERM_COMMAND</code>; запись <code>0x05</code>, <code>0x03</code>
+и <code>0x01</code> отключает прокрутку, отключает курсор и очищает экран, <code>[IX+2]</code>
+(<code>TERM_ATTR</code>) получает атрибут <code>0x07</code>, а <code>[IX+1]</code> (<code>VC_MODE</code>) сбрасывается в
+<code>0x00</code>.</p>
 
 
 
