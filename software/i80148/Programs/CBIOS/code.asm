@@ -1,5 +1,5 @@
 ; ===========================
-; CBIOS v0.4.1 - Cawa's BIOS
+; CBIOS v0.4.2 - Cawa's BIOS
 ; ===========================
 
 .org 0x000000
@@ -11,8 +11,8 @@ preinit:
     NOP
 
 biosman: .dd 0x000CB105
-biosver: .dd 0x00040001
-biosstr: .db "CBIOS v0.4.1", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+biosver: .dd 0x00040002
+biosstr: .db "CBIOS v0.4.2", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 rdsec:   .dd read_disk
 wrsec:   .dd write_disk
 
@@ -158,6 +158,18 @@ cbios_delay:
     STR.B XL1, [0x0002001B]
     LDI.B XL1, 0x01
     STR.B XL1, [0x00020019]
+    LOD.DW EX1, [0x00010C20]
+    COPY EX2, EX1
+    LDI.DW EX3, 0x00000030
+    AND EX2, EX3
+    CMP EX2, EX3
+    JMP.NE boot_entry_std
+    LDI.DW EX2, 0x00000040
+    AND EX1, EX2
+    CMP EX1, R0
+    JMP.E boot_entry_std
+    JMA 0x00060000
+boot_entry_std:
     JMA 0x00060008
 
 disk_read_error:
@@ -541,7 +553,7 @@ copy_block_l:
 ; -----------------------------------------------------------------------------
 ; CMOS: 48 bytes = password 32 + params 4 + video 4 + bootdrv 4 + checksum 4
 ; checksum = 0 - sum(first 11 dwords)
-; params bits: 0=password req, 1=logo OFF, 2=beep OFF, 4-5=bypass signature
+; params bits: 0=password req, 1=logo OFF, 2=beep OFF, 4-5=bypass signature, 6=legacy boot entry
 ; -----------------------------------------------------------------------------
 cmos_sum44:                     ; EX1 = sum of 11 dwords at cmos_temp
     PUSH IX
@@ -2069,6 +2081,20 @@ setup_draw_row:                 ; EX6 = row index
     ADD IX, EX2
     LOD.DW A7, [IX]
     LOD.DW A6, [IX+4]
+    STR.DW R0, [row_dim]
+    LOD.DW EX1, [setup_tab]
+    LDI.DW EX2, 2
+    CMP EX1, EX2
+    JMP.NE sdr_draw
+    LDI.DW EX2, 2
+    CMP EX6, EX2
+    JMP.NE sdr_draw
+    CALL sig_bypassed
+    CMP EX1, R0
+    JMP.NE sdr_draw
+    LDI.DW EX1, 1
+    STR.DW EX1, [row_dim]
+sdr_draw:
     ; label
     COPY IX, A7
     CALL setup_line
@@ -2118,8 +2144,14 @@ setup_line:                     ; EX6 = row, IX = text
     PUSH EX7
     PUSH IX
     CMP EX6, EX5
-    JMP.NE sl_norm
+    JMP.NE sl_notsel
     LDI.B XL2, 0x7F
+    JMP sl_attr
+sl_notsel:
+    LOD.DW EX1, [row_dim]
+    CMP EX1, R0
+    JMP.E sl_norm
+    LDI.B XL2, 0x78
     JMP sl_attr
 sl_norm:
     LDI.B XL2, 0x71
@@ -2207,6 +2239,47 @@ flag_str_beep:
 fsb_on:
     XOR A4, A4
     JMP fs_pick
+
+sig_bypassed:
+    PUSH EX2
+    LOD.DW EX1, [cmos_params]
+    LDI.DW EX2, 0x00000030
+    AND EX1, EX2
+    CMP EX1, EX2
+    JMP.E sb_yes
+    XOR EX1, EX1
+    JMP sb_done
+sb_yes:
+    LDI.DW EX1, 1
+sb_done:
+    POP EX2
+    RET
+
+legacy_str:
+    PUSH EX1
+    CALL sig_bypassed
+    CMP EX1, R0
+    JMP.E lg_na
+    LOD.DW EX1, [cmos_params]
+    LDI.DW EX2, 0x00000040
+    AND EX1, EX2
+    CMP EX1, R0
+    JMP.E lg_off
+    XOR A4, A4
+    JMP lg_pick
+lg_off:
+    LDI.DW A4, 1
+lg_pick:
+    LSL A4, 2
+    LDI.DW IX, onoff_names
+    ADD IX, A4
+    LOD.DW A4, [IX]
+    JMP lg_done
+lg_na:
+    LDI.DW A4, msg_na
+lg_done:
+    POP EX1
+    RET
 
 sig_str:
     LOD.DW EX1, [cmos_params]
@@ -2354,6 +2427,9 @@ se_boot:
     LDI.DW EX2, 1
     CMP EX5, EX2
     JMP.E se_boot_sig
+    LDI.DW EX2, 2
+    CMP EX5, EX2
+    JMP.E se_boot_legacy
     JMP setup_view_disks
 se_boot_drv:
     CALL sel_drive
@@ -2361,6 +2437,38 @@ se_boot_drv:
 se_boot_sig:
     LOD.DW EX1, [cmos_params]
     LDI.DW EX2, 0x00000030
+    XOR EX1, EX2
+    COPY EX3, EX1
+    AND EX3, EX2
+    CMP EX3, EX2
+    JMP.E sbs_store
+    LDI.DW EX3, 0xFFFFFFBF
+    AND EX1, EX3
+sbs_store:
+    STR.DW EX1, [cmos_params]
+    CALL setup_refresh_cur
+    LDI.DW EX6, 2
+    CALL setup_draw_row
+    JMP setup_wait_key
+se_boot_legacy:
+    CALL sig_bypassed
+    CMP EX1, R0
+    JMP.E setup_wait_key
+    LOD.DW EX1, [cmos_params]
+    LDI.DW EX2, 0x00000040
+    COPY EX3, EX1
+    AND EX3, EX2
+    CMP EX3, R0
+    JMP.NE sbl_off
+    CALL legacy_warn
+    CMP EX1, R0
+    JMP.E setup_menu
+    LOD.DW EX1, [cmos_params]
+    LDI.DW EX2, 0x00000040
+    XOR EX1, EX2
+    STR.DW EX1, [cmos_params]
+    JMP setup_menu
+sbl_off:
     XOR EX1, EX2
     STR.DW EX1, [cmos_params]
     CALL setup_refresh_cur
@@ -2393,7 +2501,7 @@ setup_view_disks:
     CALL bm_probe_all
     LDI.DW EX1, 38
     LDI.DW EX2, 7
-    LDI.DW EX4, 0x50
+    LDI.DW EX4, 0x1F
     CALL print_window
     ; header
     XOR A2, A2
@@ -2407,7 +2515,7 @@ vd_row:
     LOD.DW EX7, [IY]
     CMP EX7, R0
     JMP.E vd_dim
-    LDI.B XL2, 0x50
+    LDI.B XL2, 0x1F
     JMP vd_attr
 vd_dim:
     LDI.B XL2, 0x58
@@ -2469,7 +2577,7 @@ vd_bprint:
     CMP A2, EX7
     JMP.NE vd_row
     ; hint
-    LDI.B XL2, 0x50
+    LDI.B XL2, 0x1F
     STR.B XL2, [0x0002001B]
     LDI.DW A2, 6
     XOR EX3, EX3
@@ -2518,17 +2626,17 @@ sm_find:
 sm_found:
     LDI.DW EX1, 34
     LDI.DW EX2, 6
-    LDI.DW EX4, 0x50
+    LDI.DW EX4, 0x1F
     CALL print_window
 sm_redraw:
     XOR A2, A2
 sm_row:
     CMP A2, A5
     JMP.NE sm_norm
-    LDI.B XL2, 0x5F
+    LDI.B XL2, 0x70
     JMP sm_attr
 sm_norm:
-    LDI.B XL2, 0x50
+    LDI.B XL2, 0x1F
 sm_attr:
     STR.B XL2, [0x0002001B]
     COPY EX1, A0
@@ -2595,7 +2703,7 @@ sm_invalid:
     LDI.DW IX, s_nosupport
     CALL print_string_nt
     CALL wait_key
-    LDI.B XL2, 0x50
+    LDI.B XL2, 0x1F
     STR.B XL2, [0x0002001B]
     COPY EX1, A0
     COPY EX2, A1
@@ -2618,6 +2726,60 @@ sm_end:
     POP EX3
     POP EX2
     POP EX1
+    RET
+
+legacy_warn:
+    PUSH EX2
+    PUSH EX3
+    PUSH IX
+    PUSH A0
+    PUSH A1
+    PUSH A2
+    LDI.DW EX1, 50
+    LDI.DW EX2, 7
+    LDI.DW EX4, 0x4F
+    CALL print_window
+    XOR A2, A2
+    LDI.DW EX3, 17
+    CALL vd_at
+    LDI.DW IX, lgw_title
+    CALL print_string_nt
+    LDI.DW A2, 2
+    XOR EX3, EX3
+    CALL vd_at
+    LDI.DW IX, lgw_l1
+    CALL print_string_nt
+    LDI.DW A2, 3
+    XOR EX3, EX3
+    CALL vd_at
+    LDI.DW IX, lgw_l2
+    CALL print_string_nt
+    LDI.DW A2, 4
+    XOR EX3, EX3
+    CALL vd_at
+    LDI.DW IX, lgw_l3
+    CALL print_string_nt
+    LDI.DW A2, 6
+    XOR EX3, EX3
+    CALL vd_at
+    LDI.DW IX, lgw_ask
+    CALL print_string_nt
+    CALL wait_key
+    CMP.B XL7, 'Y'
+    JMP.E lgw_yes
+    CMP.B XL7, 'y'
+    JMP.E lgw_yes
+    XOR EX1, EX1
+    JMP lgw_done
+lgw_yes:
+    LDI.DW EX1, 1
+lgw_done:
+    POP A2
+    POP A1
+    POP A0
+    POP IX
+    POP EX3
+    POP EX2
     RET
 
 sel_drive:
@@ -2645,17 +2807,17 @@ sd_auto0:
 sd_have0:
     LDI.DW EX1, 34
     LDI.DW EX2, 5
-    LDI.DW EX4, 0x50
+    LDI.DW EX4, 0x1F
     CALL print_window
 sd_redraw:
     XOR A2, A2
 sd_row:
     CMP A2, A5
     JMP.NE sd_norm
-    LDI.B XL2, 0x5F
+    LDI.B XL2, 0x70
     JMP sd_attr
 sd_norm:
-    LDI.B XL2, 0x50
+    LDI.B XL2, 0x1F
 sd_attr:
     STR.B XL2, [0x0002001B]
     COPY EX1, A0
@@ -3148,7 +3310,7 @@ ch_dbr: .db 0xBC
 ch_dlj: .db 0xCC
 ch_drj: .db 0xB9
 
-msg_init:             .db "Init CBIOS v0.4.1", 0
+msg_init:             .db "Init CBIOS v0.4.2", 0
 msg_ram:              .db "RAM:", 0
 msg_kb:               .db "KB", 0
 msg_loading:          .db "Starting system disk . . .", 0
@@ -3190,7 +3352,7 @@ bm_dash8:             .db "--------", 0
 msg_setup_title:      .db " CBIOS SETUP UTILITY ", 0
 msg_setup_help:       .db " Arrows/Enter/Esc", 0
 s_cpu:                .db "CPU      : i80148", 0
-s_bios:               .db "BIOS     : CBIOS v0.4.1", 0
+s_bios:               .db "BIOS     : CBIOS v0.4.2", 0
 s_mem:                .db "Memory   : ", 0
 s_kb:                 .db "KB", 0
 s_vmode:              .db "> BIOS video mode - [", 0
@@ -3242,8 +3404,15 @@ pw_set_str:           .db "Set", 0
 pw_none_str:          .db "None", 0
 s_nosupport:          .db "Mode not supported!", 0
 vd_hdr:               .db "Drive    Sectors    Media     Boot", 0
+s_legacy:             .db "> Legacy boot entry - [", 0
+msg_na:               .db "N/A", 0
+lgw_title:            .db "*** WARNING ***", 0
+lgw_l1:               .db "Legacy boot entry is for OLD programs ONLY.", 0
+lgw_l2:               .db "Modern programs (48-DOS, DWFS) will NOT boot", 0
+lgw_l3:               .db "while this option is ON.", 0
+lgw_ask:              .db "Enable anyway?  Y = yes, any other key = no", 0
 
-rowmax_tab:           .db 2, 3, 2, 1, 1
+rowmax_tab:           .db 2, 3, 3, 1, 1
 rows_main:
     .DD s_cpu,  0
     .DD s_bios, 0
@@ -3254,9 +3423,10 @@ rows_adv:
     .DD s_logo,  flag_str_logo
     .DD s_beep,  flag_str_beep
 rows_boot:
-    .DD s_drv,  drv_str
-    .DD s_sig,  sig_str
-    .DD s_view, 0
+    .DD s_drv,    drv_str
+    .DD s_sig,    sig_str
+    .DD s_legacy, legacy_str
+    .DD s_view,   0
 rows_sec:
     .DD s_setpw, pwstate_str
     .DD s_reqpw, pwreq_str
@@ -3522,6 +3692,8 @@ setup_help_y:
 setup_title_x:
 .org 0x00040020
 cmos_was_bad:
+.org 0x00040024
+row_dim:
 .org 0x0004002C
 disk_status:
 .org 0x00040034
