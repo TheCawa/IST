@@ -1,6 +1,6 @@
 
- Standard version: 0.4.1
- Date: 22.12.2026
+ Standard version: 0.4.2
+ Date: 31.12.2026
 
  ========================================
   BIOS STANDARD
@@ -13,6 +13,8 @@
  0x00000010 = BiosStr (32 Bytes; String; Bios manufacturer and version string)
  0x00000030 = rd_disk (Dword; Read disk sector descriptor)
  0x00000034 = wr_disk (Dword; Write disk sector descriptor)
+ 
+ 0x0004F000-0x0004FFFF = Buffer (For anything)
  
  -# Important! BiosStr must be 32 bytes long!
  -# Example from FBIOS 0.3.061:
