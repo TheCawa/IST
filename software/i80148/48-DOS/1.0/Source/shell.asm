@@ -148,6 +148,110 @@ cmd_unknown:
     pop ix
     jmp main
 
+    ; xl1 = target drive
+    ; flush FAT, switch drive byte, probe sector0 -> 0xA3C00,
+    ; recompute fat_size (ceil), invalidate FAT page cache
+sh_select_drive:
+    push fl
+    push ix
+    push a0
+    push ex1
+    push ex2
+    push ex3
+    lod.dw a0, [0x00060068]
+    callr a0
+    str.b xl1, [0x00020116]
+    xor ex2, ex2
+    xor ex3, ex3
+    inc ex3
+    ldi.dw ix, 0x000A3C00
+    lod.dw a0, [0x00030104]
+    callr a0
+    lod.dw ex2, [0x00020118]
+    add.dw ex2, 4095
+    lsr ex2, 12
+    str.dw ex2, [0x00060088]
+    ldi.dw ex1, 0xFFFFFFFF
+    str.dw ex1, [0x0006008C]
+    pop ex3
+    pop ex2
+    pop ex1
+    pop a0
+    pop ix
+    pop fl
+    ret
+
+cmd_fsinfo:
+    push fl
+    push ix
+    push a0
+    push a1
+    push ex1
+    push ex2
+    push ex3
+    push ex6
+    push ex7
+    ldi.dw ix, fsinfo_listing
+    call print
+    ldi.b xl6, 40
+    ldi.b xl7, 0x3D
+    call print_unary
+    ldi.dw ix, fsinfo_header
+    call print
+    lod.b xl6, [0x00020116]
+    ldi.dw ex3, 16
+    xor ex2, ex2
+cmd_fsinfo_l:
+    copy xl1, xl2
+    call sh_select_drive
+    lod.dw ex1, [0x00020118]
+    cmp ex1, r0
+    jmp.eq cmd_fsinfo_skip
+    ldi.dw ix, 0x000A3C00
+    lod.dw ex1, [ix+4]
+    ldi.dw ex7, 0xFF000000
+    and ex1, ex7
+    cmp.dw ex1, 0x9B000000
+    jmp.ne cmd_fsinfo_skip
+    copy ex1, ex2
+    add.b xl1, 0x41
+    str.b xl1, [0x00020018]
+    ldi.b xl1, 0x3A
+    str.b xl1, [0x00020018]
+    ldi.dw a1, 7
+    str.dw a1, [0x00020068]
+    lod.dw ex1, [0x00020118]
+    call dw2d
+    add.dw a1, 12
+    str.dw a1, [0x00020068]
+    lod.dw a0, [0x00060010]
+    callr a0
+    lsl ex1, 2
+    call dw2d
+    add.dw a1, 12
+    str.dw a1, [0x00020068]
+    lod.dw a0, [0x0006016C]
+    callr a0
+    call dw2d
+    ldi.b xl7, 0x0A
+    str.b xl7, [0x00020018]
+cmd_fsinfo_skip:
+    inc ex2
+    dec ex3
+    jmp.nz cmd_fsinfo_l
+    copy xl1, xl6
+    call sh_select_drive
+    pop ex7
+    pop ex6
+    pop ex3
+    pop ex2
+    pop ex1
+    pop a1
+    pop a0
+    pop ix
+    pop fl
+    ret
+
 cmd_cls:
     sub.dw sp, 4
     jmp init
@@ -1875,104 +1979,6 @@ cmd_dskinfo_skip2:
     pop a0
     pop fl
     ret
-
-cmd_fsinfo:
-	push fl
-	push ex7
-	push ex6
-	push ex3
-	push ex2
-	push ex1
-	push ix
-	push a0
-	push a1
-	ldi.dw ix, fsinfo_listing
-	call print
-	ldi.b xl6, 40
-	ldi.b xl7, 0x3D
-	call print_unary
-	ldi.dw ix, fsinfo_header
-	call print
-	lod.dw ex6, [0x00020116]
-	lod.dw a0, [0x00060068]
-	callr a0
-	ldi.dw ex3, 16
-	xor ex2, ex2
-cmd_fsinfo_l:
-	str.b xl2, [0x00020116]
-	lod.dw ex1, [0x00020118]
-	cmp ex1, r0
-	jmp.eq cmd_fsinfo_skip
-	push ex1
-	push ex2
-	push ex3
-	push ix
-	push a0
-	xor ex2, ex2
-	xor ex3, ex3
-	inc ex3
-	ldi.dw ix, 0x000A3000
-	lod.dw a0, [0x00030104]
-	callr a0
-	ldi.dw ex2, 0xFF000000
-	lod.dw ex1, [0x000A3004]
-	and ex1, ex2
-	cmp.dw ex1, 0x9B000000
-	pop a0
-	pop ix
-	pop ex3
-	pop ex2
-	pop ex1
-	jmp.ne cmd_fsinfo_skip
-	push ex2
-	add.b xl2, 0x41
-	str.b xl2, [0x00020018]
-	ldi.b xl2, 0x3A
-	str.b xl2, [0x00020018]
-	pop ex2
-	lod.dw ex1, [0x00020118]
-	lsr ex1, 12
-	str.dw ex1, [0x00060088]
-	ldi.dw ex1, 0xFFFFFFFF
-	str.dw ex1, [0x0006008C]
-	ldi.dw a1, 7
-	str.dw a1, [0x00020068]
-	lod.dw ex1, [0x00020118]
-	call dw2d
-	add.dw a1, 12
-	str.dw a1, [0x00020068]
-	lod.dw a0, [0x00060010]
-	callr a0
-	lsl ex1, 2
-	call dw2d
-	add.dw a1, 12
-	str.dw a1, [0x00020068]
-	lod.dw a0, [0x0006016C]
-	callr a0
-	call dw2d
-	ldi.b xl7, 0x0A
-	str.b xl7, [0x00020018]
-cmd_fsinfo_skip:
-	inc ex2
-	dec ex3
-	jmp.nz cmd_fsinfo_l
-	str.b xl6, [0x00020116]
-	lod.dw ex1, [0x00020118]
-	lsr ex1, 12
-	str.dw ex1, [0x00060088]
-	ldi.dw ex1, 0xFFFFFFFF
-	str.dw ex1, [0x0006008C]
-cmd_fsinfo_end:
-	pop a1
-	pop a0
-	pop ix
-	pop ex1
-	pop ex2
-	pop ex3
-	pop ex6
-	pop ex7
-	pop fl
-	ret
 
 cmd_memmap:
     push ix

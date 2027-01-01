@@ -76,7 +76,7 @@ prnt_str:
     push fl
     push ex1
 print_string_l:
-    lod.b xl1, [ix]
+    lod.b xl1, [a0:ix]
     inc ix
     cmp xl1, r0
     jmp.eq print_string_end
@@ -481,7 +481,7 @@ lf_scan_sl:
 	jmp lf_scan
 lf_scan_end:
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082500
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -511,7 +511,7 @@ lf_cp:
 	ldi.dw ex1, 0xFFFFFFFF
 	str.dw ex1, [0x0006008C]
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -697,7 +697,7 @@ ca_parent_ok:
 	cmp xl1, xl2
 	jmp.ne ca_014
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082520
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -712,7 +712,7 @@ ca_pcp:
 	jmp ca_load_parent
 ca_parent_current:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	lod.dw ex2, [0x0008258C]
 ca_load_parent:
 	str.dw ex2, [0x00060098]
@@ -737,7 +737,7 @@ ca_load_parent:
 	ldi.dw ex1, 0xFFFFFFFF
 	str.dw ex1, [0x0006008C]
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -919,7 +919,7 @@ sa_parent_ok:
 	cmp xl1, xl2
 	jmp.ne sa_014
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082520
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -934,7 +934,7 @@ sa_pcp:
 	jmp sa_load_parent
 sa_parent_current:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	lod.dw ex2, [0x0008258C]
 sa_load_parent:
 	str.dw ex2, [0x00060098]
@@ -959,7 +959,7 @@ sa_load_parent:
 	ldi.dw ex1, 0xFFFFFFFF
 	str.dw ex1, [0x0006008C]
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -1066,7 +1066,7 @@ shr_scan_sl:
 	jmp shr_scan
 shr_scan_end:
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082500
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -1100,7 +1100,7 @@ shr_cp:
 	ldi.dw ex1, 0xFFFFFFFF
 	str.dw ex1, [0x0006008C]
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -1207,7 +1207,7 @@ exp_scan_sl:
 	jmp exp_scan
 exp_scan_end:
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082500
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -1241,7 +1241,7 @@ exp_cp:
 	ldi.dw ex1, 0xFFFFFFFF
 	str.dw ex1, [0x0006008C]
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -1364,7 +1364,7 @@ upd_scan_sl:
 	jmp upd_scan
 upd_scan_end:
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082500
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -1394,7 +1394,7 @@ upd_cp:
 	ldi.dw ex1, 0xFFFFFFFF
 	str.dw ex1, [0x0006008C]
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -1957,22 +1957,48 @@ cf_053:
 	jmp cf_restore
 ; xl1 = target drive
 cf_select_drive:
-	push a0
-	push ex1
-	push ex2
-	lod.dw a0, [0x00060068]
-	callr a0
-	str.b xl1, [0x00020116]
-	lod.dw ex2, [0x00020118]
-	add.dw ex2, 4095
-	lsr ex2, 12
-	str.dw ex2, [0x00060088]
-	ldi.dw ex1, 0xFFFFFFFF
-	str.dw ex1, [0x0006008C]
-	pop ex2
-	pop ex1
-	pop a0
-	ret
+    push fl
+    push ix
+    push iy
+    push a0
+    push a1
+    push a2
+    push a7
+    push ex1
+    push ex2
+    push ex3
+    push ex7
+    lod.b xl2, [0x00020116]
+    cmp xl1, xl2
+    jmp.eq cf_select_drive_end
+    lod.dw a0, [0x00060068]
+    callr a0
+    str.b xl1, [0x00020116]
+    xor ex2, ex2
+    copy ex3, ex2
+    inc ex3
+    ldi.dw ix, 0x0004FC00
+    lod.dw a0, [0x00030104]
+    callr a0
+    lod.dw ex2, [0x00020118]
+    add.dw ex2, 4095
+    lsr ex2, 12
+    str.dw ex2, [0x00060088]
+    ldi.dw ex1, 0xFFFFFFFF
+    str.dw ex1, [0x0006008C]
+cf_select_drive_end:
+    pop ex7
+    pop ex3
+    pop ex2
+    pop ex1
+    pop a7
+    pop a2
+    pop a1
+    pop a0
+    pop iy
+    pop ix
+    pop fl
+    ret
 
 ; ix = path ptr (last element = new dir name)
 ; ex7 = error code
@@ -2097,7 +2123,7 @@ make_dir_parent_ok:
 	cmp xl1, xl2
 	jmp.ne make_dir_014
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082500
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -2112,7 +2138,7 @@ make_dir_pcp:
 	jmp make_dir_load_parent
 make_dir_parent_current:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	lod.dw ex2, [0x0008258C]
 make_dir_load_parent:
 	str.dw ex2, [0x00060098]
@@ -2150,7 +2176,7 @@ make_dir_flush:
 	xor ex7, ex7
 make_dir_restore:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -2318,12 +2344,12 @@ del_dir_prefix_resolve:
 	cmp xl1, xl2
 	jmp.ne del_dir_014
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	lod.dw ex2, [0x0008252C]
 	jmp del_dir_load_parent
 del_dir_parent_current:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	lod.dw ex2, [0x0008258C]
 del_dir_load_parent:
 	str.dw ex2, [0x00060098]
@@ -2413,7 +2439,7 @@ del_dir_clr:
 	jmp del_dir_restore
 del_dir_root:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	str.b xl1, [0x00082642]
 	lod.dw ex2, [0x00020118]
 	lsr ex2, 12
@@ -2443,7 +2469,7 @@ del_dir_root_cp:
 	jmp del_dir_end
 del_dir_restore:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -2613,12 +2639,12 @@ rd_prefix_resolve:
 	cmp.b xl7, 0x00
 	jmp.ne rd_014
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	lod.dw ex2, [0x0008252C]
 	jmp rd_load_parent
 rd_parent_current:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	lod.dw ex2, [0x0008258C]
 rd_load_parent:
 	str.dw ex2, [0x00060098]
@@ -2651,7 +2677,7 @@ rd_rename:
 	xor ex7, ex7
 rd_restore:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -2809,7 +2835,7 @@ ren_eq:
 
 ren_neq:
     lod.b xl1, [0x00082540]
-    str.b xl1, [0x00020116]
+    call cf_select_drive
     lod.dw ex2, [0x0008250C]
 
 ren_parent:
@@ -2845,7 +2871,7 @@ ren_parent:
 
 ren_restore:
     lod.b xl1, [0x000825A0]
-    str.b xl1, [0x00020116]
+    call cf_select_drive
     ldi.dw ix, 0x00082580
     ldi.dw iy, 0x000600BC
     ldi.dw a0, 32
@@ -2949,7 +2975,7 @@ cmd_cd:
     lod.b xl2, [0x00020116]
     cmp xl1, xl2
     jmp.eq cmd_cd_skip
-    str.b xl1, [0x00020116]
+    call cf_select_drive
     str.b xl1, [0x00082642]
 cmd_cd_skip:
     ldi.dw ix, 0x00082500
@@ -3062,7 +3088,7 @@ rm_scan_slash:
     jmp rm_scan
 rm_scan_end:
     lod.b xl1, [0x00082540]
-    str.b xl1, [0x00020116]
+    call cf_select_drive
     ldi.dw ix, 0x00082500
     ldi.dw iy, 0x000600BC
     ldi.dw a0, 32
@@ -3096,7 +3122,7 @@ rm_cp:
     callr a0
 
     lod.b xl1, [0x000825A0]
-    str.b xl1, [0x00020116]
+    call cf_select_drive
     ldi.dw ix, 0x00082580
     ldi.dw iy, 0x000600BC
     ldi.dw a0, 32
@@ -3299,7 +3325,7 @@ crt_parent_ok:
 	cmp xl1, xl2
 	jmp.ne crt_014
 	lod.b xl1, [0x00082540]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082500
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -3314,7 +3340,7 @@ crt_pcp:
 	jmp crt_load_parent
 crt_parent_current:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	lod.dw ex2, [0x0008258C]
 crt_load_parent:
 	str.dw ex2, [0x00060098]
@@ -3353,7 +3379,7 @@ crt_flush:
 	xor ex7, ex7
 crt_restore:
 	lod.b xl1, [0x000825A0]
-	str.b xl1, [0x00020116]
+	call cf_select_drive
 	ldi.dw ix, 0x00082580
 	ldi.dw iy, 0x000600BC
 	ldi.dw a0, 32
@@ -3452,7 +3478,7 @@ dirls:
 
     lod.dw ex2, [0x0008252C]
     lod.b xl1, [0x00082540]
-    str.b xl1, [0x00020116]
+    call cf_select_drive
     xor ex3, ex3
     inc ex3
     copy ix, iy
@@ -3460,7 +3486,7 @@ dirls:
     callr a0
 
     pop ex1
-    str.b xl1, [0x00020116]
+    call cf_select_drive
     xor ex7, ex7
     jmp dirls_end
 
@@ -3866,7 +3892,7 @@ resolver_build_end:
     ldi.dw ex1, 0xFFFFFFFF
     str.dw ex1, [0x0006008C]
     lod.b xl1, [0x000825A0]
-    str.b xl1, [0x00020116]
+    call cf_select_drive
     str.b xl1, [0x00082642]
     ldi.dw ix, 0x00082580
     ldi.dw iy, 0x000600BC
