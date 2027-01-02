@@ -30,6 +30,11 @@ C_SOURCES  += $(wildcard $(SRC_DIR_CPU)/*/*.c)
 CPU_GUI_CPP_SOURCES = $(wildcard $(SRC_DIR_CPU)/*/*.cpp)
 GUI_CPP_SOURCES = $(SRC_DIR_EMU)/gui_main.cpp \
                   $(SRC_DIR_EMU)/gui_emulator.cpp \
+                  $(SRC_DIR_EMU)/gui_state.cpp \
+                  $(SRC_DIR_EMU)/gui_theme.cpp \
+                  $(SRC_DIR_EMU)/gui_config.cpp \
+                  $(SRC_DIR_EMU)/gui_bios.cpp \
+                  $(SRC_DIR_EMU)/gui_window.cpp \
                   $(SRC_DIR_EMU)/discord_rpc.cpp \
                   $(SRC_DIR_EMU)/i18n.cpp \
                   $(SRC_DIR_EMU)/updater.cpp \

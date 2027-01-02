@@ -2518,7 +2518,7 @@ vd_row:
     LDI.B XL2, 0x1F
     JMP vd_attr
 vd_dim:
-    LDI.B XL2, 0x58
+    LDI.B XL2, 0x17
 vd_attr:
     STR.B XL2, [0x0002001B]
     ; drive name

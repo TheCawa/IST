@@ -85,6 +85,11 @@ static inline bool fpu_is_mmio(uint32_t addr) {
     return (addr >= FPU_ADDR_BASE && addr <= FPU_ADDR_END);
 }
 
+// State serialization helpers (used by save-state/load-state).
+size_t fpu_state_size(void);
+void   fpu_save_state(Cpu* cpu, void* out_buf);
+void   fpu_load_state(Cpu* cpu, const void* in_buf);
+
 #ifdef __cplusplus
 }
 #endif

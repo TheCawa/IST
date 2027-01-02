@@ -31,7 +31,11 @@ enum {
     SC_MINUS = 45, SC_EQUALS = 46, SC_LEFTBRACKET = 47, SC_RIGHTBRACKET = 48,
     SC_BACKSLASH = 49, SC_NONUSHASH = 50, SC_SEMICOLON = 51, SC_APOSTROPHE = 52,
     SC_GRAVE = 53, SC_COMMA = 54, SC_PERIOD = 55, SC_SLASH = 56, SC_CAPSLOCK = 57,
-    SC_DELETE = 76, SC_RIGHT = 79, SC_LEFT = 80, SC_DOWN = 81, SC_UP = 82,
+    SC_F1 = 58, SC_F2, SC_F3, SC_F4, SC_F5, SC_F6, SC_F7, SC_F8, SC_F9, SC_F10,
+    SC_F11, SC_F12,
+    SC_INSERT = 73, SC_HOME = 74, SC_PAGEUP = 75,
+    SC_DELETE = 76, SC_END = 77, SC_PAGEDOWN = 78,
+    SC_RIGHT = 79, SC_LEFT = 80, SC_DOWN = 81, SC_UP = 82,
     SC_KP_ENTER = 88, SC_KP_PERIOD = 99,
     SC_LCTRL = 224, SC_LSHIFT = 225, SC_LALT = 226, SC_LGUI = 227,
     SC_RCTRL = 228, SC_RSHIFT = 229, SC_RALT = 230, SC_RGUI = 231
@@ -100,6 +104,18 @@ uint8_t keymap_set1_from_scancode(int sc) {
         case SC_KP_ENTER:      return 0x1C;
         case SC_SPACE:         return 0x39;
         case SC_CAPSLOCK:      return 0x3A;
+        // Function keys F1-F10 (0x3B-0x44) and F11/F12 (0x57/0x58).
+        case SC_F1: case SC_F2: case SC_F3: case SC_F4: case SC_F5:
+        case SC_F6: case SC_F7: case SC_F8: case SC_F9: case SC_F10:
+            return (uint8_t)(0x3B + (sc - SC_F1));
+        case SC_F11:           return 0x57;
+        case SC_F12:           return 0x58;
+        // Navigation keys (issue #43).
+        case SC_INSERT:        return 0x52;
+        case SC_HOME:          return 0x47;
+        case SC_PAGEUP:        return 0x49;
+        case SC_END:           return 0x4F;
+        case SC_PAGEDOWN:      return 0x51;
         case SC_DELETE:
         case SC_KP_PERIOD:     return 0x53;
         case SC_UP:            return 0x48;

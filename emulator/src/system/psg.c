@@ -354,3 +354,26 @@ void psg_write_word(Cpu* cpu, uint32_t addr, uint16_t val) {
     }
     psg_write_byte(cpu, addr, (uint8_t)val);
 }
+
+// Save/load the complete generator state (registers and runtime counters).
+// The Cpu* back-pointer is not part of the saved data.
+size_t psg_state_size(void) {
+    return sizeof(PsgState);
+}
+
+void psg_save_state(Cpu* cpu, void* out_buf) {
+    PsgState* psg = psg_state(cpu);
+    if (!psg || !out_buf) return;
+    PsgState tmp = *psg;
+    tmp.cpu = NULL;
+    memcpy(out_buf, &tmp, sizeof(tmp));
+}
+
+void psg_load_state(Cpu* cpu, const void* in_buf) {
+    PsgState* psg = psg_state(cpu);
+    if (!psg || !in_buf) return;
+    PsgState tmp;
+    memcpy(&tmp, in_buf, sizeof(tmp));
+    tmp.cpu = psg->cpu;
+    *psg = tmp;
+}

@@ -95,6 +95,11 @@ static inline bool psg_is_mmio(uint32_t addr) {
     return (addr >= PSG_ADDR_BASE && addr <= PSG_ADDR_END);
 }
 
+// State serialization helpers (used by save-state/load-state).
+size_t psg_state_size(void);
+void   psg_save_state(Cpu* cpu, void* out_buf);
+void   psg_load_state(Cpu* cpu, const void* in_buf);
+
 #ifdef __cplusplus
 }
 #endif

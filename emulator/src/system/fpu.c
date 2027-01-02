@@ -259,3 +259,19 @@ void fpu_write_dword(Cpu* cpu, uint32_t addr, uint32_t val) {
         case FPU_ADDR_FLAGS:  fpu->flags = (uint8_t)val; break;
     }
 }
+
+size_t fpu_state_size(void) {
+    return sizeof(FpuState);
+}
+
+void fpu_save_state(Cpu* cpu, void* out_buf) {
+    FpuState* fpu = fpu_state(cpu);
+    if (!fpu || !out_buf) return;
+    memcpy(out_buf, fpu, sizeof(FpuState));
+}
+
+void fpu_load_state(Cpu* cpu, const void* in_buf) {
+    FpuState* fpu = fpu_state(cpu);
+    if (!fpu || !in_buf) return;
+    memcpy(fpu, in_buf, sizeof(FpuState));
+}
